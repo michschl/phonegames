@@ -465,16 +465,23 @@ schlecht in Karten fassen lässt.
     von Hand, Nummern kleiner Gebiete im Skript von Hand gesetzt.
   - **Grafik aus Texten** (`TextFigure`: `timeline`, `chain`, `cycle`, `tree`, `table`): Die KI liefert die Einträge;
     einzelne können hinter Nummern versteckt sein (`hidden`).
-  - **Grafik aus Zahlen** (`bar`, `line`, `pie`, `numberline`, `fraction`, `clock`, `shape`).
+  - **Grafik aus Zahlen**: Diagramme (`bar`, `line`, `pie`), `numberline`, `fraction` (Kreis, Balken,
+    Hunderterfeld), `clock` – und in [`shared/mathFigures.ts`](../shared/mathFigures.ts) Geometrie und Rechnen:
+    `shape` (zwölf Figuren mit Massen), `angle`, `solid` (Körper im Schrägbild), `grid` (Koordinatensystem), `wall`
+    (Zahlenmauer), `dots`, `thermometer`, `ruler`, `money`. Die App rechnet mit: `wallBricks` füllt die Zahlenmauer
+    aus der untersten Reihe (versteckt wird nur, was sich Stein für Stein ergibt, sonst die klassische Mauer),
+    `mathFacts` liefert Umfang, Fläche, Volumen, fehlende Winkel, Steigung und Summen für die zweite Kontrolle.
+    Gemeinsame Zeichenhilfen stehen in [`shared/figureKit.ts`](../shared/figureKit.ts).
 
   Der Server bietet an, was passt (`figureOffer` → `picturesFor`): Schaubilder nach Stichworten in Titel, Fach und
   gewählten Lernzielen (`diagramsFor`; ein Stichwort mit «=» zählt nur als ganzes Wort), Text-Grafiken und Diagramme
-  für jedes Thema, die Mathe-Grafiken nach Stichworten (`graphicsFor`). Dafür erweitert er Schema und Prompt
+  für jedes Thema, die Bilder für Mathematik und Geometrie nach Stichworten (`graphicsFor`, `MATH_WORDS`). Dafür erweitert er Schema und Prompt
   (`docSchema`, `figurePrompt`) und prüft die Antwort mit `toFigure` (unbekannte Schaubilder oder Teile, unmögliche
   Zahlen → die Aufgabe fällt weg; ebenso Aufgaben, die von einem Bild reden, das sie nicht haben, oder zur gefragten
   Nummer etwas anderes nennen). Bei der Aufgabenart `label` («Beschriften» bzw. «Ergänzen») steht hinter jeder Nummer
   ein `FigureBlank` (`figureBlanks`): Die Aufgabenstellung schreibt immer die App (`labelPrompt`), Antwort, Punkte
   (einer pro Nummer) und Zeilen folgen aus dem Bild; bei Schaubildern kommt auch die Musterlösung aus der Sammlung.
+  Eine Zahlenmauer ist immer eine solche Aufgabe, ihre Lösung rechnet die App.
   Die zweite Kontrolle bekommt `figureFacts`; die Antworten einer `label`-Aufgabe ändert sie nie; zweifelt sie an
   einer Grafik, die die KI gefüllt hat, fällt die Aufgabe weg. `figureSvg` zeichnet für Bildschirm (`components/TaskFigure.tsx`, mit `figureAlt`
   als Beschreibung, die die Antwort nicht verrät) und PDF dasselbe SVG. Bilder gibt es nur, wenn die App

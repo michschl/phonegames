@@ -125,6 +125,7 @@ function TaskAnswer({
               onChange={(e) => onChange(lines.map((old, j) => (j === i ? e.target.value.replace(/\n/g, ' ') : old)).join('\n'))}
               placeholder={`Nummer ${i + 1}`}
               aria-label={`Antwort zu Nummer ${i + 1}`}
+              inputMode={task.figure?.kind === 'wall' ? 'decimal' : undefined}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}

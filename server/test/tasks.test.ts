@@ -503,6 +503,44 @@ describe('document helpers', () => {
     expect(checked.map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4', 't5', 't7']);
   });
 
+  it('offers the pictures of geometry and arithmetic where the topic asks for them', () => {
+    const maths = (title: string, goal: string): TaskDocRequest['topic'] => ({ title, subject: 'Mathematik', level: '5. Klasse', goals: [{ id: 'goal-0001', text: goal, content: '' }] });
+    const geometry = docRequest({ topic: maths('Flächen und Winkel', 'Du kannst den Flächeninhalt von Parallelogramm und Trapez berechnen und Winkel messen.'), figures: true });
+    expect(figureOffer(geometry).special).toEqual(['shape', 'angle']);
+    const prompt = documentPrompt(geometry);
+    expect(prompt).toContain('"shape" ebene Figur mit Massen');
+    expect(prompt).toContain('"parallelogram" [Grundseite, Höhe]');
+    expect(prompt).toContain('"angle" Winkel');
+    expect(prompt).not.toContain('"solid"');
+    expect(prompt).not.toContain('"wall"');
+    expect(figureOffer(docRequest({ topic: maths('Körper', 'Du kannst das Volumen von Quader und Würfel berechnen.'), figures: true })).special).toEqual(['solid']);
+    expect(figureOffer(docRequest({ topic: maths('Rechnen bis 100', 'Du kannst Zahlenmauern lösen und das Einmaleins anwenden.'), figures: true })).special).toEqual(['wall', 'dots']);
+
+    // A number wall is always a task to fill in: the app works it out, whatever the model wrote.
+    const offer = figureOffer(docRequest({ topic: maths('Rechnen', 'Zahlenmauern, Flächeninhalt von Rechtecken.'), figures: true }));
+    const answer = {
+      tasks: [
+        pictureTask({ type: 'short', prompt: 'Welche Zahl steht oben?', answer: '99', solution: 'Falsch gerechnet.' }, { kind: 'wall', values: [3, 5, 7], labels: ['?', '?', '?', 'x', 'x', 'x'] }),
+        pictureTask({ type: 'open', prompt: 'Berechne die Fläche.', answer: '28 cm²', solution: '7 · 4 = 28' }, { kind: 'shape', name: 'parallelogramm', values: [7, 4], labels: ['7 cm', '4 cm'] }),
+        pictureTask({ prompt: 'Wie warm ist es?', answer: '5 °C' }, { kind: 'thermometer', values: [5] }),
+        pictureTask({ prompt: 'Lies die Temperatur am Thermometer ab.', answer: '5 °C' }),
+      ],
+    };
+    const tasks = toTasks(answer, [{ id: 'goal-0001' }], 'tasks', offer);
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0]).toMatchObject({
+      type: 'label',
+      prompt: 'Ergänze die Zahlenmauer: Welche Zahlen gehören zu den Nummern 1 bis 3? Jeder Stein ist die Summe der beiden Steine darunter.',
+      answer: '1 20 · 2 8 · 3 12',
+      solution: 'Jeder Stein ist die Summe der beiden Steine darunter.',
+      points: 3,
+      figure: { kind: 'wall', base: [3, 5, 7], hidden: [0, 1, 2] },
+    });
+    expect(tasks[1]).toMatchObject({ type: 'open', figure: { kind: 'shape', shape: 'parallelogram', values: [7, 4], labels: ['7 cm', '4 cm'] } });
+    // The check cannot change a wall the app worked out.
+    expect(applyChecks(tasks, [{ index: 0, correct: false, reason: 'x', answer: 'y', solution: 'z' }])[0]).toEqual(tasks[0]);
+  });
+
   it('keeps at most 20 results, the latest, ordered by time', () => {
     const tasks = toTasks(DOC_ANSWER, goals, 'exam');
     let attempts: DocAttempt[] = [];

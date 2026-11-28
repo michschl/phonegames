@@ -264,10 +264,21 @@ const GRAPHIC_HELP: Record<GraphicKind, string> = {
   line: '"line" Liniendiagramm für einen Verlauf: title, unit, labels (z. B. Monate) und values gleich lang (3 bis 12 Werte).',
   pie: '"pie" Kreisdiagramm für Anteile eines Ganzen: title, labels und values gleich lang (2 bis 6 Werte). values bestimmen nur die Grösse der Kreisteile; im Bild stehen der Titel und die labels. Schreibe in die labels, was die Kinder sehen sollen (z. B. "Velo 25 %" oder "Velo ¼"), aber nie die gesuchte Antwort.',
   numberline: '"numberline" Zahlenstrahl: range = [von, bis, Schritt der Striche], values = die Zahlen an den Marken A, B, C … (im Bild steht nur der Buchstabe). Frage z. B. «Welche Zahl gehört zu A?».',
-  fraction: '"fraction" Bruchbild: name "circle" oder "bar", values = [Anzahl gleicher Teile, gefärbte Teile]. Frage z. B. «Welcher Bruch ist gefärbt?».',
+  fraction: '"fraction" Bruchbild: name "circle" oder "bar", values = [Anzahl gleicher Teile, gefärbte Teile] – oder name "grid" für das Hunderterfeld (Prozent, Dezimalzahlen): values = [100, gefärbte Felder]. Frage z. B. «Welcher Bruch ist gefärbt?».',
   clock: '"clock" Uhr mit Zeigern: values = [Stunde 0–23, Minute]. Im Bild steht keine Zeit. Frage z. B. «Wie spät ist es?».',
   shape:
-    '"shape" Figur mit Massen: name "rectangle", "triangle" (rechtwinklig) oder "circle"; values = die Masse als Zahlen ([Breite, Höhe], [Grundseite, Höhe] bzw. [Radius]); labels = was an den Seiten steht, in derselben Reihenfolge, z. B. ["8 cm", "5 cm"] – beim Dreieck ein drittes Label für die schräge Seite, "?" für die gesuchte Grösse.',
+    '"shape" ebene Figur mit Massen. name und values (die Masse als Zahlen): "rectangle" [Breite, Höhe] · "square" [Seite] · "triangle" (rechtwinklig) [Grundseite, Höhe] · "triangle_iso" (gleichschenklig) [Grundseite, Höhe] · "triangle_equi" (gleichseitig) [Seite] · "triangle_any" (allgemein, die Höhe ist eingezeichnet) [Grundseite, Höhe] · "parallelogram" [Grundseite, Höhe] · "trapezoid" [untere Seite, obere Seite, Höhe] · "rhombus" (Raute) [Diagonale e, Diagonale f] · "circle" [Radius] · "circle_d" [Durchmesser] · "lshape" (zusammengesetzte Fläche: Rechteck mit ausgeschnittener Ecke) [ganze Breite, ganze Höhe, Breite des Ausschnitts, Höhe des Ausschnitts]. labels = was an diesen Massen steht, in derselben Reihenfolge, z. B. ["8 cm", "5 cm"]; "?" oder ein Buchstabe für die gesuchte Grösse. Ein weiteres Label beschriftet die schräge Seite (triangle, parallelogram), den Schenkel (triangle_iso, trapezoid), die Höhe (triangle_equi) oder die Seite (rhombus). labels leer und unit gesetzt: Die App schreibt die Zahlen mit der Einheit an.',
+  angle:
+    '"angle" Winkel. name "single": ein Winkel, values = [Grad], labels = [was im Winkel steht, z. B. "α", "?" oder "65°"] · "protractor": ein Winkel auf dem Winkelmesser zum Ablesen, values = [Grad von 0 bis 180, durch 5 teilbar] · "adjacent": Nebenwinkel an einer Geraden, values = [der gegebene Winkel], labels = [Beschriftung des gegebenen, des gesuchten Winkels], z. B. ["125°", "α"] · "triangle": Dreieck mit Innenwinkeln, values = [α, β] (γ ergibt sich), labels = [bei α, bei β, bei γ], z. B. ["50°", "60°", "γ"].',
+  solid:
+    '"solid" Körper im Schrägbild. name und values: "cube" [Kante] · "cuboid" [Länge, Breite, Höhe] · "cylinder" [Radius, Höhe] · "pyramid" (quadratische Grundfläche) [Grundkante, Höhe] · "cone" [Radius, Höhe] · "sphere" [Radius] · "prism" (Dreiecksprisma) [Grundseite und Höhe des Dreiecks, Länge]. labels wie bei shape in der Reihenfolge der values; ohne labels und ohne unit zeigt das Bild nur den Körper (zum Benennen, für Ecken, Kanten und Flächen).',
+  grid:
+    '"grid" Koordinatensystem. range = [x von, x bis, y von, y bis] (ganze Zahlen, je höchstens 20 Einheiten), values = die Punkte als Zahlenpaare hintereinander [x1, y1, x2, y2, …], labels = ihre Namen, z. B. ["A", "B"]. name "points": nur Punkte (Koordinaten ablesen) · "polygon": die Punkte der Reihe nach zur Figur verbunden · "path": Streckenzug oder Graph durch die Punkte · "line": Gerade durch genau zwei Punkte (z. B. Graph einer linearen Funktion) · "cells": Figur auf Häuschenpapier ohne Zahlen, zum Auszählen von Fläche und Umfang (nur ganze Zahlen).',
+  wall: '"wall" Zahlenmauer: values = die unterste Reihe von links nach rechts (3 bis 5 Zahlen, passend zum Zahlenraum der Stufe). Die App rechnet alle Steine aus (jeder Stein ist die Summe der zwei darunter) – du rechnest nichts. labels = welche Steine sichtbar sind, Reihe für Reihe von oben nach unten: "x" sichtbar, "?" gesucht; bei drei Steinen unten z. B. ["?", "?", "?", "x", "x", "x"]. Aufgabenart "label"; answer und solution bleiben leer.',
+  dots: '"dots" Punktefeld für Malrechnungen: values = [Reihen, Punkte pro Reihe] (je 1 bis 10); ein dritter Wert färbt die ersten so vielen Spalten anders, z. B. [7, 8, 5] für 7·5 + 7·3. Frage z. B. «Welche Malrechnung passt zum Punktefeld?».',
+  thermometer: '"thermometer": values = [Temperatur], range = [tiefster Wert, höchster Wert, Schritt der Striche], z. B. [-20, 30, 2]; die Temperatur liegt auf einem Strich. Im Bild steht keine Zahl bei der Säule.',
+  ruler: '"ruler" Lineal mit einem Stift zum Ablesen der Länge: values = [Anfang, Ende] in cm (0 bis 15, höchstens eine Dezimalstelle), z. B. [0, 7.4] oder [2, 11.5].',
+  money: '"money" Geld in Franken: values = jede Münze und Note einzeln mit ihrem Wert, z. B. [20, 5, 2, 0.5, 0.2] (es gibt 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 1000). Frage z. B. «Wie viel Geld ist das?» oder nach dem Rückgeld.',
 };
 
 const TEXT_GRAPHICS: readonly GraphicKind[] = ['timeline', 'chain', 'cycle', 'tree', 'table'];
@@ -324,11 +335,14 @@ export function figurePrompt(offer: FigureOffer, durationMin: number): string {
   }
   if (charts.length > 0) {
     lines.push(
-      '- Diagramme und Grafiken aus Zahlen – nur wo die Aufgabe das Ablesen oder Rechnen an der Grafik übt:',
+      '- Diagramme und Grafiken aus Zahlen (Mathematik, Geometrie) – wo die Aufgabe das Ablesen, Messen oder Rechnen am Bild übt:',
       ...charts.map((kind) => `  • ${GRAPHIC_HELP[kind]}`),
-      '  Antwort und Musterlösung müssen genau zu den Zahlen der Grafik passen. Wiederhole im prompt nicht alle Zahlen – die',
-      '  Grafik zeigt sie. Erfinde keine Zahlen zu echten Orten, Ländern oder Ereignissen: Nimm Zahlen aus dem Kernstoff oder',
-      '  erkennbar erfundene Beispiele («Klasse 5b», «Dorf Musterwil»).',
+      '  Antwort und Musterlösung müssen genau zu den Zahlen der Grafik passen; rechne jede Lösung nach. Wiederhole im prompt',
+      '  nicht alle Zahlen – die Grafik zeigt sie – und verrate im Bild nie die gesuchte Grösse. Bei Bildern zum Ablesen',
+      '  (Thermometer, Lineal, Winkelmesser, Punktefeld, Uhr, Zahlenstrahl, Geld, Koordinaten) nennt der prompt den abzulesenden',
+      '  Wert nie: «Wie warm ist es?», nicht «Das Thermometer zeigt −5 °C». Das Bild zeigt, was du angibst – verlange also',
+      '  nicht, etwas einzuzeichnen, das schon im Bild ist. Erfinde keine Zahlen zu echten Orten, Ländern oder Ereignissen:',
+      '  Nimm Zahlen aus dem Kernstoff oder erkennbar erfundene Beispiele («Klasse 5b»).',
     );
   }
   return lines.join('\n');
@@ -416,7 +430,7 @@ const TYPES: readonly DocTaskType[] = ['choice', 'truefalse', 'short', 'open', '
 
 /** A task that talks about a picture it does not have («Vergleiche die beiden Bruchbilder») cannot be solved. */
 const NEEDS_PICTURE =
-  /\b(?:(?:schau|bruch|kreis|balken)bild\w*|abbildung\w*|abgebildet\w*)\b|\b(?:im|beiden|folgenden?|obigen?|nebenstehenden?)\s+bild(?:er|ern|es)?\b|\b(?:im|aus dem)\s+\w*diagramm\b|\bin der grafik\b|\b(?:im|auf dem|am)\s+zeitstrahl\b|\b(?:in|aus) der tabelle\b/i;
+  /\b(?:(?:schau|bruch|kreis|balken)bild\w*|abbildung\w*|abgebildet\w*)\b|\b(?:im|beiden|folgenden?|obigen?|nebenstehenden?)\s+bild(?:er|ern|es)?\b|\b(?:im|aus dem)\s+\w*diagramm\b|\bin der grafik\b|\b(?:im|auf dem|am)\s+zeitstrahl\b|\b(?:in|aus) der tabelle\b|\b(?:am|auf dem|im)\s+(?:thermometer|lineal|winkelmesser|geodreieck|punktefeld|hunderterfeld)\b|\bzahlenmauer\b|\bschrägbild\b/i;
 
 /**
  * A short answer that names a part of the diagram must be the part with the number the prompt asks for:
@@ -462,18 +476,22 @@ export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: Task
     if (!figure && offers(offer) && NEEDS_PICTURE.test(prompt)) continue;
     let solution = longText(task.solution, 3000);
     let labelled = 0;
+    // A number wall is always there to be filled in.
+    if (figure?.kind === 'wall') type = 'label';
     if (type === 'label') {
       // Beschriften und Ergänzen: what stands behind the numbers of the picture.
       const blanks = figureBlanks(figure);
-      if (!figure || blanks.length < 2) continue;
+      if (!figure || blanks.length < (figure.kind === 'wall' ? 1 : 2)) continue;
       labelled = blanks.length;
       // Always asked in the same words: what the model writes here often does not fit its own picture
       // («Ergänze die Jahreszahlen» where the events are hidden) or gives the answer away.
       prompt = labelPrompt(figure);
       answer = blanks.map(({ number, name }) => `${number} ${name}`).join(' · ');
-      // The parts of a diagram are explained by the library, not by the model. For its own graphics the
-      // model explains – but not with numbers: the app gives them out in the order of the graphic.
+      // The parts of a diagram are explained by the library, not by the model, and a number wall is worked out
+      // by the app. For its own graphics the model explains – but not with numbers: the app gives them out in
+      // the order of the graphic.
       if (figure.kind === 'diagram') solution = blanks.map(({ number, name, info }) => `${number} ${name}: ${info}`).join('\n');
+      else if (figure.kind === 'wall') solution = 'Jeder Stein ist die Summe der beiden Steine darunter.';
       else if (/\b(?:nummer|nr\.?|stelle|lücke)\s*\d|(?:^|\s)\d\s*[:=)]/i.test(solution)) solution = '';
     }
     const key = plain(prompt) + (figure ? `|${JSON.stringify(figure)}` : '');
@@ -603,7 +621,7 @@ export function applyChecks(tasks: DocTask[], checks: unknown): DocTask[] {
       // What a diagram is labelled with comes from the library – the check has no say in it. A graphic the AI
       // filled itself cannot be repaired here (the answers are what the picture hides): with a doubt – a wrong
       // order, hidden texts that cannot be told for sure – the task is left out rather than handed to a child.
-      if (task.figure?.kind !== 'diagram') dropped.add(task);
+      if (task.figure?.kind !== 'diagram' && task.figure?.kind !== 'wall') dropped.add(task);
       continue;
     }
     const reason = shorten(text(check.reason, 400), 160) || 'Bitte prüfen.';

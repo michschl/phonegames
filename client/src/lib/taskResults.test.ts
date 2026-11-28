@@ -111,6 +111,15 @@ describe('results of «Aufgaben»', () => {
     const numbers = task({ type: 'label', points: 2, lines: 2, figure: { kind: 'table', title: '', items: ['Instrument', 'Unterschriften', 'Initiative', '100 000', 'Referendum', '50 000'], values: [], unit: '', columns: 2, hidden: [3, 5] } });
     expect(autoScore(numbers, "100'000\n50000")).toBe(2);
     expect(autoScore(numbers, '10 000\n50 000')).toBe(1);
+    // A number wall: the app knows every brick; decimals count with comma or point.
+    const wall = task({ type: 'label', points: 3, lines: 3, figure: { kind: 'wall', base: [1.5, 2.5, 4], hidden: [0, 1, 2] } });
+    expect(labelChecks(wall, '10.5\n4\n6,5').map((c) => [c.name, c.right])).toEqual([
+      ['10,5', true],
+      ['4', true],
+      ['6,5', true],
+    ]);
+    expect(autoScore(wall, '10\n4,0\n7')).toBe(1);
+    expect(typeLabel(wall)).toBe('Ergänzen');
     expect(typeLabel(chain)).toBe('Ergänzen');
     expect(typeLabel(task({ type: 'label', figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel'] } }))).toBe('Beschriften');
     expect(typeLabel(task({}))).toBe('Kurzantwort');

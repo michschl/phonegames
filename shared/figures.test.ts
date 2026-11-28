@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIAGRAMS } from './diagrams.ts';
-import { diagramsFor, figureAlt, figureBlanks, figureFacts, figureSize, figureSvg, GENERAL_GRAPHICS, getDiagram, graphicsFor, markedParts, niceStep, picturesFor, toFigure, wrapText, type TaskFigure, type TextFigure } from './figures.ts';
+import { diagramsFor, figureAlt, figureBlanks, figureFacts, figureSize, figureSvg, GENERAL_GRAPHICS, getDiagram, graphicsFor, labelPrompt, markedParts, niceStep, picturesFor, toFigure, wrapText, type TaskFigure, type TextFigure } from './figures.ts';
+import { wallBricks, type WallFigure } from './mathFigures.ts';
 
 const flat = (patch: Record<string, unknown>) => ({ kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [], rows: [], ...patch });
 
@@ -151,8 +152,37 @@ describe('which pictures fit a topic', () => {
     expect(graphicsFor('Uhrzeiten und Zeitspannen')).toEqual(['clock']);
     expect(graphicsFor('Fläche und Umfang von Rechtecken')).toEqual(['shape']);
     expect(graphicsFor('Der Kreis: Radius und Durchmesser')).toEqual(['shape']);
-    expect(graphicsFor('Negative Zahlen am Zahlenstrahl')).toEqual(['numberline']);
+    expect(graphicsFor('Negative Zahlen am Zahlenstrahl')).toEqual(['numberline', 'thermometer']);
     expect(graphicsFor('Zahlen runden im Zahlenraum bis 1000')).toEqual(['numberline']);
+  });
+
+  it('finds the pictures of geometry and arithmetic by the words of the topic', () => {
+    expect(graphicsFor('Flächeninhalt von Parallelogramm und Trapez')).toEqual(['shape']);
+    expect(graphicsFor('Winkel messen mit dem Geodreieck: spitze und stumpfe Winkel')).toEqual(['angle']);
+    expect(graphicsFor('Winkelsumme im Dreieck')).toEqual(['shape', 'angle']);
+    expect(graphicsFor('Volumen und Oberfläche von Quader und Zylinder')).toEqual(['solid']);
+    expect(graphicsFor('Geometrische Körper: Ecken und Kanten zählen')).toEqual(['shape', 'solid']);
+    expect(graphicsFor('Punkte im Koordinatensystem')).toEqual(['grid']);
+    expect(graphicsFor('Lineare Funktionen: Steigung und Funktionsgleichung')).toEqual(['grid']);
+    expect(graphicsFor('Zahlenmauern im Zahlenraum bis 100')).toEqual(['numberline', 'wall']);
+    expect(graphicsFor('Das kleine Einmaleins: Dreierreihe und Viererreihe')).toEqual(['dots']);
+    expect(graphicsFor('Prozentrechnen')).toEqual(['fraction']);
+    expect(graphicsFor('Wetter: Temperatur messen')).toEqual(['thermometer']);
+    expect(graphicsFor('Längen messen in Zentimeter und Millimeter')).toEqual(['ruler']);
+    expect(graphicsFor('Rechnen mit Geld: Franken und Rappen, Rückgeld')).toEqual(['money']);
+    // Words that only sound like mathematics.
+    for (const topic of [
+      'Arnold von Winkelried und die Schlacht bei Sempach',
+      'Den Blickwinkel wechseln: eine Geschichte aus einer anderen Sicht erzählen',
+      'Der menschliche Körper: Organe und ihre Aufgaben',
+      'Die Pyramiden von Gizeh und das alte Ägypten',
+      'Römische Münzen und der Handel im Römischen Reich',
+      'Der Kegelclub und die Kugel beim Sport',
+      'Ein Würfelspiel erfinden',
+      'Wozu brauchen wir Geld? Tauschen und Handeln früher',
+    ]) {
+      expect(graphicsFor(topic), topic).toEqual([]);
+    }
   });
 
   it('looks at the title, the subject and the chosen goals only', () => {
@@ -259,6 +289,172 @@ describe('what the AI describes is checked', () => {
       { kind: 'shape', shape: 'circle', values: [3], labels: ['r = 3 cm'] },
     ];
     for (const figure of figures) expect(toFigure(figure), figure.kind).toEqual(figure);
+  });
+});
+
+describe('geometry and arithmetic', () => {
+  it('takes shapes by their English or German name, with their measures', () => {
+    expect(toFigure(flat({ kind: 'shape', name: 'Parallelogramm', values: [7, 4], labels: ['7 cm', '4 cm', '5 cm', 'zu viel'] }))).toEqual({ kind: 'shape', shape: 'parallelogram', values: [7, 4], labels: ['7 cm', '4 cm', '5 cm'] });
+    expect(toFigure(flat({ kind: 'shape', name: 'trapez', values: [9, 5, 4] }))).toMatchObject({ shape: 'trapezoid', values: [9, 5, 4], labels: [] });
+    expect(toFigure(flat({ kind: 'shape', name: 'Raute', values: [8, 6] }))).toMatchObject({ shape: 'rhombus' });
+    expect(toFigure(flat({ kind: 'shape', name: 'gleichseitiges Dreieck', values: [5] }))).toMatchObject({ shape: 'triangle_equi', values: [5] });
+    // Without labels, a unit writes the numbers at the measures.
+    expect(toFigure(flat({ kind: 'shape', name: 'quadrat', values: [6], unit: 'cm' }))).toEqual({ kind: 'shape', shape: 'square', values: [6], labels: ['6 cm'] });
+    expect(toFigure(flat({ kind: 'shape', name: 'lshape', values: [8, 6, 3, 2], unit: 'm' }))).toMatchObject({ shape: 'lshape', labels: ['8 m', '6 m', '3 m', '2 m'] });
+    // Impossible: a cut larger than the shape, a trapezoid as flat as a line, too few measures.
+    expect(toFigure(flat({ kind: 'shape', name: 'lshape', values: [8, 6, 8, 2] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'shape', name: 'trapezoid', values: [40, 30, 1] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'shape', name: 'trapezoid', values: [9, 5] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'shape', name: 'circle_d', values: [10], labels: ['d = 10 cm'] }))).toMatchObject({ shape: 'circle_d' });
+  });
+
+  it('takes angles, solids and coordinate grids', () => {
+    expect(toFigure(flat({ kind: 'angle', name: 'single', values: [64.6], labels: ['α'] }))).toEqual({ kind: 'angle', shape: 'single', values: [65], labels: ['α'] });
+    expect(toFigure(flat({ kind: 'angle', name: 'Geodreieck', values: [140] }))).toEqual({ kind: 'angle', shape: 'protractor', values: [140], labels: [] });
+    expect(toFigure(flat({ kind: 'angle', name: 'adjacent', values: [125], labels: ['125°', 'α'] }))).toMatchObject({ shape: 'adjacent', values: [125] });
+    expect(toFigure(flat({ kind: 'angle', name: 'triangle', values: [50, 60], labels: ['50°', '60°', 'γ'] }))).toMatchObject({ shape: 'triangle', values: [50, 60] });
+    expect(toFigure(flat({ kind: 'angle', name: 'triangle', values: [100, 90] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'angle', name: 'protractor', values: [200] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'angle', name: 'single', values: [] }))).toBeNull();
+
+    expect(toFigure(flat({ kind: 'solid', name: 'Quader', values: [8, 4, 3], labels: ['8 cm', '4 cm', '3 cm'] }))).toEqual({ kind: 'solid', shape: 'cuboid', values: [8, 4, 3], labels: ['8 cm', '4 cm', '3 cm'] });
+    expect(toFigure(flat({ kind: 'solid', name: 'zylinder', values: [3, 8], unit: 'cm' }))).toMatchObject({ shape: 'cylinder', labels: ['3 cm', '8 cm'] });
+    expect(toFigure(flat({ kind: 'solid', name: 'würfel', values: [1] }))).toEqual({ kind: 'solid', shape: 'cube', values: [1], labels: [] });
+    expect(toFigure(flat({ kind: 'solid', name: 'cuboid', values: [8, 4] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'solid', name: 'tetraeder', values: [3] }))).toBeNull();
+
+    expect(toFigure(flat({ kind: 'grid', name: 'polygon', range: [0, 10, 0, 8], values: [1, 1, 7, 1, 9, 5, 3, 5], labels: ['A', 'B', 'C', 'D'] }))).toEqual({
+      kind: 'grid',
+      shape: 'polygon',
+      range: [0, 10, 0, 8],
+      points: [[1, 1], [7, 1], [9, 5], [3, 5]],
+      labels: ['A', 'B', 'C', 'D'],
+    });
+    expect(toFigure(flat({ kind: 'grid', name: 'line', range: [-4, 6, -3, 7], values: [0, 1, 2, 5] }))).toMatchObject({ shape: 'line', points: [[0, 1], [2, 5]] });
+    // Outside the grid, a line through one point, a grid of a hundred units.
+    expect(toFigure(flat({ kind: 'grid', name: 'points', range: [0, 5, 0, 5], values: [7, 1] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'grid', name: 'line', values: [1, 1, 1, 1] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'grid', name: 'points', range: [0, 100, 0, 100], values: [1, 1] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'grid', name: 'cells', values: [1, 1, 4.5, 1, 4, 3] }))).toBeNull();
+  });
+
+  it('works out the number wall itself and hides only what can be worked out', () => {
+    expect(wallBricks([3, 5, 7])).toEqual([20, 8, 12, 3, 5, 7]);
+    expect(wallBricks([1.5, 2.5])).toEqual([4, 1.5, 2.5]);
+    // The classic wall: the bottom row is given.
+    const classic = toFigure(flat({ kind: 'wall', values: [3, 5, 7] })) as WallFigure;
+    expect(classic).toEqual({ kind: 'wall', base: [3, 5, 7], hidden: [0, 1, 2] });
+    expect(figureBlanks(classic)).toEqual([
+      { number: 1, name: '20', accepted: [], info: '' },
+      { number: 2, name: '8', accepted: [], info: '' },
+      { number: 3, name: '12', accepted: [], info: '' },
+    ]);
+    // The AI says which bricks are asked for – its own sums are never used.
+    expect(toFigure(flat({ kind: 'wall', values: [3, 5, 7], labels: ['x', '?', 'x', 'x', '?', '?'] }))).toMatchObject({ hidden: [1, 4, 5] });
+    // A wall that needs an equation to solve becomes the classic one; so does one with nothing or everything hidden.
+    expect(toFigure(flat({ kind: 'wall', values: [12, 8, 15, 6], labels: ['x', '?', 'x', '?', '?', '?', 'x', '?', '?', 'x'] }))).toMatchObject({ hidden: [0, 1, 2, 3, 4, 5] });
+    expect(toFigure(flat({ kind: 'wall', values: [3, 5, 7], labels: ['x', 'x', 'x', 'x', 'x', 'x'] }))).toMatchObject({ hidden: [0, 1, 2] });
+    expect(toFigure(flat({ kind: 'wall', values: [3] }))).toBeNull();
+    expect(figureFacts(classic)).toContain('Nummer 1 = 20, Nummer 2 = 8, Nummer 3 = 12');
+    expect(figureAlt(classic)).toBe('Zahlenmauer, von oben nach unten: Nummer 1; Nummer 2, Nummer 3; 3, 5, 7');
+    expect(labelPrompt(classic)).toContain('Ergänze die Zahlenmauer');
+    expect(toFigure(classic)).toEqual(classic);
+  });
+
+  it('takes dots, the field of a hundred, thermometer, ruler and money', () => {
+    expect(toFigure(flat({ kind: 'dots', values: [7, 8, 5] }))).toEqual({ kind: 'dots', rows: 7, columns: 8, split: 5 });
+    expect(toFigure(flat({ kind: 'dots', values: [4, 6, 9] }))).toEqual({ kind: 'dots', rows: 4, columns: 6, split: 0 });
+    expect(toFigure(flat({ kind: 'dots', values: [12, 3] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'fraction', name: 'grid', values: [100, 37] }))).toEqual({ kind: 'fraction', shape: 'grid', parts: 100, filled: 37 });
+    expect(toFigure(flat({ kind: 'fraction', name: 'grid', values: [50, 10] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'thermometer', values: [-6], range: [-20, 30, 2] }))).toEqual({ kind: 'thermometer', value: -6, from: -20, to: 30, step: 2 });
+    expect(toFigure(flat({ kind: 'thermometer', values: [23] }))).toEqual({ kind: 'thermometer', value: 23, from: 0, to: 50, step: 1 });
+    // The column must end on a line or halfway between two.
+    expect(toFigure(flat({ kind: 'thermometer', values: [-6.3], range: [-20, 30, 2] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'ruler', values: [2, 11.46] }))).toEqual({ kind: 'ruler', from: 2, to: 11.5 });
+    expect(toFigure(flat({ kind: 'ruler', values: [2, 30] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'money', values: [0.2, 20, 5, 0.5] }))).toEqual({ kind: 'money', values: [20, 5, 0.5, 0.2] });
+    // There is no coin of 3 francs.
+    expect(toFigure(flat({ kind: 'money', values: [20, 3] }))).toBeNull();
+  });
+
+  it('works out what follows from a picture, for the second check', () => {
+    const facts = (patch: Record<string, unknown>) => figureFacts(toFigure(flat(patch))!);
+    expect(facts({ kind: 'shape', name: 'rectangle', values: [8, 5] })).toContain('Umfang 26, Fläche 40');
+    expect(facts({ kind: 'shape', name: 'triangle', values: [4, 3] })).toContain('Hypotenuse 5, Fläche 6, Umfang 12');
+    expect(facts({ kind: 'shape', name: 'trapezoid', values: [9, 5, 4] })).toContain('Fläche 28');
+    expect(facts({ kind: 'shape', name: 'lshape', values: [8, 6, 3, 2] })).toContain('Umfang 28, Fläche 42');
+    expect(facts({ kind: 'shape', name: 'circle', values: [5] })).toContain('Umfang 31,42, Fläche 78,54');
+    expect(facts({ kind: 'solid', name: 'cuboid', values: [8, 4, 3] })).toContain('Volumen 96, Oberfläche 136');
+    expect(facts({ kind: 'solid', name: 'cylinder', values: [3, 8] })).toContain('Volumen 226,19');
+    expect(facts({ kind: 'angle', name: 'adjacent', values: [125] })).toContain('der andere Winkel 55°');
+    expect(facts({ kind: 'angle', name: 'triangle', values: [50, 60] })).toContain('γ = 70°');
+    expect(facts({ kind: 'grid', name: 'line', range: [-4, 6, -3, 7], values: [0, 1, 2, 5] })).toContain('Steigung 2, y-Achsenabschnitt 1');
+    expect(facts({ kind: 'grid', name: 'cells', values: [1, 1, 7, 1, 7, 3, 4, 3, 4, 5, 1, 5] })).toContain('Fläche 18 Häuschen, Umfang 20 Häuschenlängen');
+    expect(facts({ kind: 'dots', values: [7, 8, 5] })).toContain('7 · 8 = 56 (7 · 5 + 7 · 3)');
+    expect(facts({ kind: 'ruler', values: [2, 11.5] })).toContain('9,5 cm lang');
+    expect(facts({ kind: 'money', values: [20, 5, 2, 0.5, 0.2] })).toContain('zusammen 27,7 Franken');
+    expect(facts({ kind: 'thermometer', values: [-6], range: [-20, 30, 2] })).toContain('es zeigt -6 °C');
+    // What is read out instead of the picture does not give the answer away.
+    const alt = (patch: Record<string, unknown>) => figureAlt(toFigure(flat(patch))!);
+    expect(alt({ kind: 'thermometer', values: [-6], range: [-20, 30, 2] })).toBe('Thermometer mit einer Skala von -20 bis 30 Grad Celsius');
+    expect(alt({ kind: 'angle', name: 'protractor', values: [65] })).toBe('Ein Winkel auf einem Winkelmesser');
+    expect(alt({ kind: 'ruler', values: [2, 11.5] })).not.toContain('9,5');
+  });
+
+  it('draws every picture of geometry and arithmetic as well-formed SVG', () => {
+    const samples: Record<string, unknown>[] = [
+      ...['rectangle', 'triangle', 'triangle_iso', 'triangle_any', 'parallelogram'].map((name) => ({ kind: 'shape', name, values: [7, 4], labels: ['7 cm', '4 cm', '<s>'] })),
+      { kind: 'shape', name: 'square', values: [6], unit: 'cm' },
+      { kind: 'shape', name: 'triangle_equi', values: [5], labels: ['5 cm', 'h'] },
+      { kind: 'shape', name: 'trapezoid', values: [9, 5, 4], unit: 'cm' },
+      { kind: 'shape', name: 'trapezoid', values: [4, 9, 4], unit: 'cm' },
+      { kind: 'shape', name: 'rhombus', values: [8, 6], labels: ['e', 'f', 'a'] },
+      { kind: 'shape', name: 'circle', values: [5], labels: ['r'] },
+      { kind: 'shape', name: 'circle_d', values: [10], labels: ['d'] },
+      { kind: 'shape', name: 'lshape', values: [8, 6, 3, 2], unit: 'm' },
+      ...[20, 90, 135, 180, 250, 340].map((degrees) => ({ kind: 'angle', name: 'single', values: [degrees], labels: ['α'] })),
+      ...[0, 65, 180].map((degrees) => ({ kind: 'angle', name: 'protractor', values: [degrees] })),
+      { kind: 'angle', name: 'adjacent', values: [125], labels: ['125°', 'α'] },
+      { kind: 'angle', name: 'triangle', values: [50, 60], labels: ['50°', '60°', 'γ'] },
+      { kind: 'angle', name: 'triangle', values: [15, 150], labels: ['α', 'β', 'γ'] },
+      ...['cube', 'sphere'].map((name) => ({ kind: 'solid', name, values: [4], labels: ['4 cm'] })),
+      ...['cylinder', 'cone', 'pyramid'].map((name) => ({ kind: 'solid', name, values: [3, 8], labels: ['3 cm', '8 cm'] })),
+      ...['cuboid', 'prism'].map((name) => ({ kind: 'solid', name, values: [8, 4, 3], unit: 'cm' })),
+      { kind: 'solid', name: 'cuboid', values: [1, 1, 500] },
+      ...['points', 'polygon', 'path', 'cells'].map((name) => ({ kind: 'grid', name, range: [0, 10, 0, 8], values: [1, 1, 7, 1, 9, 5, 3, 5], labels: ['A', 'B', 'C', 'D'] })),
+      { kind: 'grid', name: 'line', range: [-4, 6, -3, 7], values: [0, 1, 2, 5], labels: ['P', 'Q'] },
+      { kind: 'grid', name: 'line', range: [-4, 6, -3, 7], values: [2, 1, 2, 5] },
+      { kind: 'grid', name: 'line', range: [-10, 10, -10, 10], values: [-3, 4, 5, 4] },
+      { kind: 'wall', values: [3, 5, 7] },
+      { kind: 'wall', values: [1.5, 2.5, 4, 0.5, 3] },
+      { kind: 'dots', values: [10, 10, 5] },
+      { kind: 'dots', values: [1, 1] },
+      { kind: 'fraction', name: 'grid', values: [100, 37] },
+      { kind: 'thermometer', values: [-6], range: [-20, 30, 2] },
+      { kind: 'thermometer', values: [37.5], range: [35, 42, 0.5] },
+      { kind: 'ruler', values: [0, 7.4] },
+      { kind: 'ruler', values: [2, 15] },
+      { kind: 'money', values: [1000, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1] },
+      { kind: 'money', values: [0.05] },
+    ];
+    for (const sample of samples) {
+      const label = JSON.stringify(sample);
+      const figure = toFigure(flat(sample));
+      expect(figure, label).not.toBeNull();
+      const svg = figureSvg(figure!);
+      expect(wellFormed(svg), label).toBe(true);
+      expect(svg, label).not.toMatch(/NaN|Infinity|undefined/);
+      expect(figureSize(svg).height, label).toBeGreaterThan(40);
+      expect(figureSize(svg).height, label).toBeLessThan(460);
+      // Stored and read back, it is the same picture.
+      expect(toFigure(figure), label).toEqual(figure);
+    }
+    // Text of the AI cannot become markup.
+    expect(figureSvg(toFigure(flat({ kind: 'shape', name: 'rectangle', values: [7, 4], labels: ['<b>7', '4 & 5'] }))!)).toContain('&lt;b&gt;7');
+    // The protractor shows the scale, not the answer; the wall shows numbers of bricks, not their values.
+    expect(figureSvg(toFigure(flat({ kind: 'angle', name: 'protractor', values: [65] }))!)).not.toContain('>65<');
+    expect(figureSvg(toFigure(flat({ kind: 'wall', values: [3, 5, 7] }))!)).not.toContain('>20<');
   });
 });
 

@@ -94,6 +94,18 @@ const DOC_PICTURES = {
   ],
 };
 
+/** A document on arithmetic and geometry: a number wall the app works out, a shape and an angle. */
+const DOC_MATH = {
+  title: 'Wissenstest: Rechnen und Geometrie',
+  intro: 'Du hast 15 Minuten Zeit.',
+  tasks: [
+    { type: 'label', goal: 1, prompt: 'Löse die Zahlenmauer.', options: [], answer: '', accepted: [], solution: '', points: 3, lines: 3, figure: { ...NO_FIGURE, kind: 'wall', values: [3, 5, 7], labels: ['?', '?', '?', 'x', 'x', 'x'] } },
+    { type: 'short', goal: 2, prompt: 'Wie gross ist der Flächeninhalt des Parallelogramms in cm²?', options: [], answer: '28', accepted: ['28 cm²'], solution: 'Grundseite mal Höhe: 7 · 4 = 28.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'shape', name: 'parallelogram', values: [7, 4], labels: ['7 cm', '4 cm'] } },
+    { type: 'short', goal: 2, prompt: 'Wie gross ist der Winkel α?', options: [], answer: '55°', accepted: ['55', '55 Grad'], solution: 'Nebenwinkel ergänzen sich zu 180°: 180° − 125° = 55°.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'angle', name: 'adjacent', values: [125], labels: ['125°', 'α'] } },
+    { type: 'truefalse', goal: 2, prompt: 'Ein Quadrat hat vier gleich lange Seiten.', options: [], answer: 'richtig', accepted: [], solution: 'Alle vier Seiten sind gleich lang.', points: 1, lines: 0, figure: NO_FIGURE },
+  ],
+};
+
 /** Lernkarten from the learning goals of a topic. */
 const TOPIC_CARDS = {
   title: 'Die Römer',
@@ -126,7 +138,9 @@ const ai = http.createServer((req, res) => {
         ? // Every topic is offered graphics; the body topic also gets the diagram of the joint.
           system.includes('«Aufbau eines Gelenks»')
           ? DOC_PICTURES
-          : DOC
+          : system.includes('"wall" Zahlenmauer')
+            ? DOC_MATH
+            : DOC
         : system.includes('LERNKARTEN ZU LERNZIELEN')
           ? TOPIC_CARDS
           : system.includes('Lernziele der Prüfung')

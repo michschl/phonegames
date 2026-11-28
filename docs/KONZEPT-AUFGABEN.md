@@ -46,13 +46,24 @@ mit Lücken, ein Säulendiagramm zum Ablesen.
 - **Grafiken für jedes Thema** füllt die KI mit dem Stoff, die App zeichnet sie: Zeitstrahl, Ablauf oder Kette,
   Kreislauf, Übersicht (ein Oberbegriff und was dazugehört), Tabelle. Einzelne Einträge können hinter Nummern
   versteckt sein – zum Ergänzen.
-- **Diagramme und Grafiken aus Zahlen** rechnet die App aus den Angaben der KI: Säulen-, Linien- und Kreisdiagramm
-  für jedes Thema; Zahlenstrahl mit Marken A, B, C, Bruchbild (Kreis oder Balken), Uhr mit Zeigern,
-  Rechteck/Dreieck/Kreis mit Massen dort, wo das Thema danach verlangt.
+- **Diagramme** rechnet die App aus den Angaben der KI: Säulen-, Linien- und Kreisdiagramm – für jedes Thema.
+- **Mathematik und Geometrie** bekommen ihre eigenen Bilder, wo das Thema danach verlangt:
+  - Figuren mit Massen: Rechteck, Quadrat, Dreiecke (rechtwinklig, gleichschenklig, gleichseitig, allgemein mit
+    Höhe), Parallelogramm, Trapez, Raute, Kreis (Radius oder Durchmesser), zusammengesetzte Fläche (L-Form)
+  - Winkel: ein Winkel, Winkel auf dem Winkelmesser zum Ablesen, Nebenwinkel, Innenwinkel im Dreieck
+  - Körper im Schrägbild: Würfel, Quader, Zylinder, Pyramide, Kegel, Kugel, Dreiecksprisma
+  - Koordinatensystem: Punkte, Figuren, Streckenzüge, Geraden (lineare Funktionen), Figuren auf Häuschenpapier
+  - Rechnen: Zahlenmauer, Punktefeld (Einmaleins), Hunderterfeld (Prozent), Zahlenstrahl, Bruchbild
+  - Grössen: Uhr, Thermometer, Lineal, Geld in Franken und Rappen
+
+  Was sich ausrechnen lässt, rechnet die App selbst: die Zahlenmauer vollständig (die KI nennt nur die unterste
+  Reihe; versteckt wird nur, was sich Stein für Stein ausrechnen lässt), dazu Umfang, Fläche, Volumen, fehlende
+  Winkel, Steigung, Summen – diese Ergebnisse bekommt die zweite Kontrolle zum Vergleich.
 - **Schaubilder und Karten nur, wo sie passen:** Der Server sucht in Titel, Fach und den gewählten Lernzielen nach
-  Stichworten («Gelenk», «Kanton», «Wasserkreislauf», «Bruch» …) und bietet der KI nur diese an. Die Stichworte sind
-  eng gewählt: «Wasserkreislauf» bringt nicht das Herz, «Hamburg» nicht die Burg, «Zuhören» nicht das Ohr. Die Seite
-  «Unterlage erstellen» zeigt, was zum Thema passt.
+  Stichworten («Gelenk», «Kanton», «Wasserkreislauf», «Bruch», «Winkel», «Volumen» …) und bietet der KI nur diese
+  an. Die Stichworte sind eng gewählt: «Wasserkreislauf» bringt nicht das Herz, «Hamburg» nicht die Burg, «Zuhören»
+  nicht das Ohr, «Winkelried» keinen Winkel, die «Pyramiden von Gizeh» keine Geometrie. Die Seite «Unterlage
+  erstellen» zeigt, was zum Thema passt.
 - **Aufgabenarten «Beschriften» und «Ergänzen»:** Im Bild stehen Nummern; in der App tippt man pro Nummer die
   Antwort, auf Papier stehen nummerierte Linien. Jede Nummer zählt einzeln. Bei Schaubildern und Karten kommen Lösung
   und Erklärung aus der Sammlung, nicht von der KI. Die Aufgabenstellung schreibt immer die App («Beschrifte die
@@ -74,6 +85,7 @@ mit Lücken, ein Säulendiagramm zum Ablesen.
 | 3 | In der App lösen mit Notizblatt, Ergebnisse vom Papier, Stand pro Lernziel, «Gezielt üben», Lernkarten aus dem Thema, Prüfung in «Heute dran» |
 | 4 | Bilder und Grafiken: Schaubilder zum Beschriften (menschlicher Körper), Diagramme, Zahlenstrahl, Bruchbild, Uhr und Figuren – in der Vorschau, beim Lösen und im PDF |
 | 5 | Bilder für alle Fächer: Schaubilder zu Natur, Erde, Technik und Geschichte, Karten aus Geodaten, dazu Zeitstrahl, Ablauf, Kreislauf, Übersicht und Tabelle, die die KI mit dem Stoff füllt («Ergänzen») |
+| 6 | Mathematik und Geometrie: Figuren mit Massen, Winkel, Körper, Koordinatensystem, Zahlenmauer, Punktefeld, Hunderterfeld, Thermometer, Lineal, Geld – was sich ausrechnen lässt, rechnet die App |
 
 ## Grenzen
 
@@ -84,6 +96,11 @@ mit Lücken, ein Säulendiagramm zum Ablesen.
   Ablauf, Kreislauf, Übersicht, Tabelle und Diagramme. Fotos und Geometrie mit Konstruktionen gibt es nicht.
 - Was die KI in ihre Grafiken schreibt, kann falsch sein wie jeder andere Aufgabentext – darum die zweite Kontrolle.
 - Eine Aufgabe zeigt höchstens ein Bild.
+- Geometrie-Bilder sind Skizzen: Die Proportionen stimmen ungefähr, gemessen wird an den angeschriebenen Massen.
+  Konstruieren (mit Zirkel und Geodreieck), Spiegeln und Einzeichnen ins Bild gibt es nicht – solche Aufgaben
+  löst man auf Papier.
+- Die KI nennt im Aufgabentext manchmal, was man am Bild ablesen sollte («das Lineal zeigt 7 cm»). Das ist nicht
+  falsch, nimmt dem Bild aber die Aufgabe.
 - Die Karte der Kantone ist für den Handy-Bildschirm vereinfacht; die Nummern kleiner Kantone stehen am Rand und
   zeigen mit einer Linie auf den Kanton.
 - Fotos werden nur zur Auswertung an die KI (Infomaniak, Schweiz) geschickt und nicht gespeichert.

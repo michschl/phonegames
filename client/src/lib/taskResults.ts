@@ -58,11 +58,12 @@ export function labelChecks(task: DocTask, answer: string | undefined): LabelChe
   const figure = toFigure(task.figure);
   const blanks = figureBlanks(figure);
   const lines = labelLines(answer, blanks.length).map((line) => line.trim());
-  // «100 000», «100'000» and «100000» are the same number.
-  const digits = (value: string) => value.replace(/[\s'’.]/g, '');
+  // «100 000», «100'000» and «100000» are the same number, and so are «1,5» and «1.5».
+  const NUMBER = /^-?\d[\d\s'’]*(?:[.,]\d+)?$/;
+  const value = (written: string) => Number(written.replace(/[\s'’]/g, '').replace(',', '.'));
   const fits = (given: string, blank: (typeof blanks)[number]) => {
     if (given === '') return false;
-    if (/^\d[\d\s'’.]*$/.test(blank.name) && /^\d[\d\s'’.]*$/.test(given)) return digits(given) === digits(blank.name);
+    if (NUMBER.test(blank.name) && NUMBER.test(given)) return value(given) === value(blank.name);
     const card: LearnCard = { id: `${task.id}-${blank.number}`, kind: 'qa', prompt: '', answer: blank.name, accepted: blank.accepted, distractors: [] };
     return checkTypedAnswer(given, card).verdict !== 'wrong';
   };
