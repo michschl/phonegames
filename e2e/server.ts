@@ -75,6 +75,23 @@ const DOC = {
   ],
 };
 
+const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [] };
+
+/**
+ * A document with pictures: the AI is offered diagrams and graphics that fit the topic and only says
+ * which one a task shows – the app draws them.
+ */
+const DOC_PICTURES = {
+  title: 'Wissenstest: Der menschliche Körper',
+  intro: 'Du hast 15 Minuten Zeit. Schau die Bilder genau an.',
+  tasks: [
+    { type: 'label', goal: 1, prompt: 'Beschrifte die Teile 1 bis 4.', options: [], answer: '', accepted: [], solution: '', points: 4, lines: 4, figure: { ...NO_FIGURE, kind: 'diagram', name: 'gelenk', marks: ['sehne', 'muskel', 'gelenkknorpel', 'band'] } },
+    { type: 'short', goal: 1, prompt: 'Wie heisst das Teil mit der Nummer 1?', options: [], answer: 'Gelenkkapsel', accepted: [], solution: 'Die Gelenkkapsel umschliesst das Gelenk.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'diagram', name: 'gelenk', marks: ['gelenkkapsel'] } },
+    { type: 'short', goal: 2, prompt: 'Wie hoch ist der Puls beim Rennen?', options: [], answer: '160', accepted: ['160 Schläge'], solution: 'Die Säule «Rennen» reicht bis 160.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'bar', title: 'Puls in einer Minute', unit: 'Schläge', labels: ['Ruhe', 'Gehen', 'Rennen'], values: [70, 100, 160] } },
+    { type: 'truefalse', goal: 1, prompt: 'Sehnen verbinden Muskeln mit Knochen.', options: [], answer: 'richtig', accepted: [], solution: 'Sehnen übertragen die Kraft des Muskels auf den Knochen.', points: 1, lines: 0, figure: NO_FIGURE },
+  ],
+};
+
 /** Lernkarten from the learning goals of a topic. */
 const TOPIC_CARDS = {
   title: 'Die Römer',
@@ -104,7 +121,9 @@ const ai = http.createServer((req, res) => {
     const answer = system.includes('prüfst Prüfungsaufgaben')
       ? DOC_CHECK
       : system.includes('Unterlagen zur Prüfungsvorbereitung')
-        ? DOC
+        ? system.includes('Bilder und Grafiken')
+          ? DOC_PICTURES
+          : DOC
         : system.includes('LERNKARTEN ZU LERNZIELEN')
           ? TOPIC_CARDS
           : system.includes('Lernziele der Prüfung')

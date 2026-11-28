@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { GRAPHIC_NAME, picturesFor } from '../../../shared/figures.ts';
 import type { LearnTopic, LearnUsage, TaskDocKind, TaskDocRequest, TaskDocument, TaskUsage } from '../../../shared/types.ts';
 import { DocTaskView } from '../components/DocTaskView.tsx';
 import { Mascot } from '../components/Brand.tsx';
@@ -640,6 +641,8 @@ async function startDocument(topic: LearnTopic, choice: DocChoice, goalIds: stri
     topic: { title: topic.title, subject: topic.subject, level: topic.level, goals: topic.goals },
     ...choice,
     goalIds,
+    // This version can show pictures: diagrams to label, charts, number lines …
+    figures: true,
   });
 }
 
@@ -688,6 +691,9 @@ export function NewDocumentPage() {
 
   const allGoals = goalIds.length === topic.goals.length;
   const blocked = !online || (usage !== null && (!usage.available || usage.remaining <= 0));
+  // The pictures that fit the chosen goals – the same ones the server offers to the AI.
+  const offer = goalIds.length > 0 ? picturesFor(topic, goalIds) : { diagrams: [], graphics: [] };
+  const pictures = [...offer.diagrams.map((diagram) => diagram.title), ...offer.graphics.map((kind) => GRAPHIC_NAME[kind])];
   return (
     <Page title="Unterlage erstellen" subtitle={`«${topic.title}»`} back={`/aufgaben/${topic.id}`} className="stack-new">
       <Section title="Was brauchst du?">
@@ -762,6 +768,12 @@ export function NewDocumentPage() {
             </li>
           ))}
         </ul>
+        {pictures.length > 0 && (
+          <p className="doc-pictures">
+            <span aria-hidden="true">🖼️ </span>
+            Mit Bildern, wo es passt: {pictures.join(' · ')}
+          </p>
+        )}
         {usage?.available && (
           <p className={`usage-pill ${usage.remaining <= 2 ? 'is-low' : ''}`}>
             {usage.remaining > 0 ? `Noch ${usage.remaining} von ${usage.limit} Unterlagen diesen Monat` : `Alle ${usage.limit} Unterlagen gebraucht`}

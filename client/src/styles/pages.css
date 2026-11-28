@@ -3355,6 +3355,118 @@
   font-weight: 700;
 }
 
+/* Which pictures a new document can have. */
+.doc-pictures {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* Pictures in tasks: a diagram with numbers or a graphic from numbers, always on white. */
+.task-figure {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: #ffffff;
+}
+
+.task-figure svg {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  max-height: 62vh;
+}
+
+/* While the names are typed, the picture stays in view – below the floating back button. */
+.task-figure--sticky {
+  position: sticky;
+  top: calc(var(--safe-top) + 60px);
+  z-index: 2;
+  box-shadow: var(--shadow-sm);
+}
+
+.task-figure--sticky svg {
+  max-height: min(42vh, 330px);
+}
+
+/* On a low screen (a phone lying on its side) there is no room for both. */
+@media (max-height: 520px) {
+  .task-figure--sticky {
+    position: static;
+  }
+}
+
+.doc-task__labels,
+.solve-labels,
+.solve-check__labels {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-task__labels {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 16px;
+}
+
+.doc-task__labels li {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 30px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.solve-labels li,
+.solve-check__labels li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.solve-labels__num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.solve-check__labels li {
+  line-height: 1.4;
+}
+
+.solve-check__labels li.is-right .solve-check__mark {
+  color: var(--green);
+}
+
+.solve-check__labels li.is-wrong .solve-check__mark {
+  color: var(--red);
+}
+
+.solve-check.is-part {
+  border-color: var(--yellow);
+}
+
+.paper-task__figure {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 /* Points from paper. */
 .paper-tasks {
   display: grid;

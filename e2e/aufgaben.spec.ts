@@ -222,3 +222,86 @@ test('Aufgaben: in der App lösen, Papier-Ergebnis, gezielt üben, Lernkarten un
   await exam.click();
   await expect(page).toHaveURL(topicUrl);
 });
+
+test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild', async ({ page }) => {
+  await register(page, 'Lea');
+  await page.goto('/aufgaben/neu');
+  await page.getByRole('button', { name: 'Lernziele selbst schreiben' }).click();
+  await page.getByLabel('Titel').fill('Der menschliche Körper');
+  await page.getByLabel('Lernziel 1', { exact: true }).fill('Du kannst die Teile eines Gelenks benennen.');
+  await page.getByRole('button', { name: 'Lernziel hinzufügen' }).click();
+  await page.getByLabel('Lernziel 2', { exact: true }).fill('Du kannst den Puls aus einem Diagramm ablesen.');
+  await page.getByRole('button', { name: 'Thema speichern' }).click();
+  await page.getByRole('link', { name: 'Unterlage erstellen' }).click();
+  // The page says which pictures fit the chosen goals.
+  await expect(page.locator('.doc-pictures')).toContainText('Mit Bildern, wo es passt: Aufbau eines Gelenks');
+  await expect(page.locator('.doc-pictures')).toContainText('Säulendiagramm');
+  await page.getByRole('checkbox', { name: /Gelenks/ }).uncheck();
+  await expect(page.locator('.doc-pictures')).not.toContainText('Gelenks');
+  await page.getByRole('checkbox', { name: /Gelenks/ }).check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Wissenstest erstellen' }).click();
+
+  // The app draws the pictures: a diagram with numbers (never with the names) and a chart.
+  await expect(page.locator('h1')).toHaveText('Wissenstest: Der menschliche Körper', { timeout: 15_000 });
+  await expect(page.locator('.doc-task')).toHaveCount(4);
+  const joint = page.getByRole('img', { name: 'Schaubild «Aufbau eines Gelenks» mit den Nummern 1 bis 4' });
+  await expect(joint).toBeVisible();
+  await expect(joint.locator('svg text')).toHaveText(['1', '2', '3', '4']);
+  await expect(page.getByRole('img', { name: 'Schaubild «Aufbau eines Gelenks» mit der Nummer 1' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Säulendiagramm «Puls in einer Minute» in Schläge: Ruhe 70, Gehen 100, Rennen 160$/ })).toBeVisible();
+  await expect(page.locator('.doc-task').first()).toContainText('Beschriften');
+  await expect(page.locator('.doc-task').first()).toContainText('4 Punkte');
+  await expect(page.getByText('Sehne', { exact: false })).toHaveCount(1); // only in the richtig/falsch statement
+  await expectAccessible(page);
+  await page.getByRole('radiogroup', { name: 'Ansicht' }).getByRole('radio', { name: 'Mit Lösungen' }).click();
+  await expect(page.getByText('1 Sehne: Die Sehne verbindet den Muskel mit dem Knochen')).toBeVisible();
+  await expect(page.getByText('(auch: Kapsel)')).toBeVisible();
+  await expectAccessible(page);
+
+  // The PDF carries the pictures too.
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Aufgaben und Lösungen/ }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(await download.path());
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.length).toBeGreaterThan(20_000);
+
+  // Solve in the app: one field per number; each part counts for itself.
+  await page.getByRole('link', { name: 'In der App lösen' }).click();
+  await expect(page.getByText('4 Aufgaben · 7 Punkte · etwa 15 Minuten')).toBeVisible();
+  await page.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(page.locator('h1')).toHaveText('Aufgabe 1 von 4');
+  await expect(page.getByRole('img', { name: /Aufbau eines Gelenks/ })).toBeVisible();
+  await page.getByLabel('Name von Teil 1').fill('sehne');
+  await page.getByLabel('Name von Teil 2').fill('Muskle');
+  await page.getByLabel('Name von Teil 3').fill('Knorpel');
+  await page.getByLabel('Name von Teil 4').fill('Knochen');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  // Leaving keeps every field.
+  await page.reload();
+  await page.getByRole('button', { name: 'Aufgabe 1, beantwortet' }).click();
+  await expect(page.getByLabel('Name von Teil 3')).toHaveValue('Knorpel');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel('Deine Antwort').fill('Kapsel');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('img', { name: /Säulendiagramm/ })).toBeVisible();
+  await page.getByLabel('Deine Antwort').fill('160');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('radio', { name: 'richtig' }).click();
+  await page.getByRole('button', { name: 'Abgeben' }).click();
+
+  // Three of four parts are right: partly right, with a mark for every part.
+  await expect(page.locator('h1')).toHaveText('Lösungen');
+  const labelled = page.locator('.solve-check').first();
+  await expect(labelled).toHaveClass(/is-part/);
+  await expect(labelled.locator('.doc-task__points')).toHaveText('3 / 4');
+  await expect(labelled.locator('.solve-check__labels li.is-right')).toHaveCount(3);
+  await expect(labelled.locator('.solve-check__labels li.is-wrong')).toContainText('Knochen');
+  await expect(labelled).toContainText('4 Band: Bänder verbinden Knochen mit Knochen.');
+  await expect(page.locator('.solve-check.is-right')).toHaveCount(3);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Ergebnis speichern' }).click();
+  await expect(page.getByText('6 von 7 Punkten')).toBeVisible();
+});

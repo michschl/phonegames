@@ -454,12 +454,28 @@ schlecht in Karten fassen lässt.
   «Bitte prüfen»). Die App fragt alle 3 Sekunden nach (`usePollPending`); hängt eine Unterlage länger als
   5 Minuten, gilt sie als fehlgeschlagen. Nur fertige Unterlagen zählen ans Monatslimit (`TASK_MONTHLY_LIMIT`).
   Unterlagen liegen auf dem Server und als Kopie im Gerät (`phonegames-documents`), damit sie offline lesbar sind.
+- **Bilder und Grafiken** ([`shared/figures.ts`](../shared/figures.ts), [`shared/diagrams.ts`](../shared/diagrams.ts)):
+  Die KI zeichnet nie – sie beschreibt nur, welches Bild zu einer Aufgabe gehört (`DocTask.figure`). Entweder ein
+  **Schaubild** der Sammlung (`DIAGRAMS`: von Hand gezeichnetes SVG, jedes Teil mit Kennung, Namen, weiteren
+  Schreibweisen, Erklärung und zwei Punkten für Markierung und Nummer) mit den Teilen, die eine Nummer bekommen,
+  oder eine **Grafik aus Zahlen** (`bar`, `line`, `pie`, `numberline`, `fraction`, `clock`, `shape`). Der Server
+  bietet nur an, was zu Titel, Fach und gewählten Lernzielen passt (`figureOffer` → `diagramsFor`, `graphicsFor`),
+  erweitert dafür Schema und Prompt (`docSchema`, `figurePrompt`) und prüft die Antwort mit `toFigure` (unbekannte
+  Schaubilder oder Teile, unmögliche Zahlen → die Aufgabe fällt weg; ebenso Aufgaben, die von einem Bild reden, das
+  sie nicht haben, oder zur gefragten Nummer ein anderes Teil nennen). Bei der Aufgabenart `label` («Beschriften»)
+  kommen Antwort, Musterlösung, Punkte (einer pro Teil) und Zeilen aus der Sammlung; die zweite Kontrolle bekommt
+  `figureFacts` und darf sie nicht ändern. `figureSvg` zeichnet für Bildschirm (`components/TaskFigure.tsx`, mit
+  `figureAlt` als Beschreibung, die die Antwort nicht verrät) und PDF dasselbe SVG. Bilder gibt es nur, wenn die
+  App `figures: true` mitschickt – ältere App-Versionen im Gerät bekommen keine Aufgaben, die sie nicht zeigen können.
 - **PDF:** im Browser mit pdfmake (`lib/taskPdf.ts`, erst bei Bedarf geladen, Schrift Roboto aus dem
   virtuellen Dateisystem – kein `eval`, läuft unter der CSP). Kopf mit Name/Datum/Punkten (Probeprüfung mit Note),
-  Linien bzw. 5-mm-Häuschen in Mathematik, Musterlösung auf neuer Seite, Notenskala (Note = Punkte ÷ Total × 5 + 1,
-  auf Halbe gerundet). Auf dem Handy über das Teilen-Menü, sonst als Download.
+  Linien bzw. 5-mm-Häuschen in Mathematik, Bilder als SVG, nummerierte Linien zum Beschriften, Musterlösung auf
+  neuer Seite, Notenskala (Note = Punkte ÷ Total × 5 + 1, auf Halbe gerundet). Auf dem Handy über das Teilen-Menü,
+  sonst als Download.
 - **Lösen in der App** (`pages/TaskSolvePages.tsx`): eine Aufgabe pro Seite; Auswahl und «richtig/falsch» per
-  Tipp, Kurzantworten getippt und tolerant geprüft (`autoScore` → `checkTypedAnswer`), ausführliche Aufgaben mit
+  Tipp, Kurzantworten getippt und tolerant geprüft (`autoScore` → `checkTypedAnswer`), beim Beschriften ein Feld
+  pro Nummer (gespeichert als eine Zeile pro Nummer, `labelChecks` wertet jedes Teil einzeln; breite Bilder bleiben
+  beim Tippen sichtbar), ausführliche Aufgaben mit
   Textfeld und **Notizblatt** (`components/Notepad.tsx`: Finger oder Stift, Druckstärke beim Stift, die Hand auf dem
   Bildschirm zeichnet nicht, sobald ein Stift erkannt wurde; Radierer entfernt ganze Striche; in Mathematik
   Häuschen). Antworten bleiben beim Verlassen erhalten (`phonegames-solve`). Nach dem Abgeben zeigt die App die

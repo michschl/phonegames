@@ -3,7 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openDatabase } from '../src/db.ts';
 import type { LearnConfig } from '../src/routes/learn.ts';
-import { applyChecks, documentPrompt, documentSize, levelHint, toAttempt, toTasks, toTopicDraft, withAttempt } from '../src/routes/tasks.ts';
+import { applyChecks, documentPrompt, documentSize, figureOffer, levelHint, toAttempt, toTasks, toTopicDraft, withAttempt } from '../src/routes/tasks.ts';
 import type { DocAttempt, DocTask, LearnExtractResponse, LearnTopic, SyncResponse, TaskDocRequest, TaskDocument, TaskUsage, TopicDraftResponse } from '../../shared/types.ts';
 import { fakeAi } from './fakeAi.ts';
 
@@ -33,6 +33,43 @@ const DOC_ANSWER = {
     { type: 'open', goal: 2, prompt: 'Erkläre, wer in der Republik die Gesetze beschloss.', options: [], answer: 'Die Volksversammlung', accepted: [], solution: 'Volksversammlung (1 P.), Senat berät (1 P.).', points: 2, lines: 4 },
     { type: 'choice', goal: 1, prompt: 'Wann wurde Rom gegründet?', options: ['753 v. Chr.', '44 v. Chr.'], answer: '1291', accepted: [], solution: '753 v. Chr.', points: 1, lines: 0 },
     { type: 'truefalse', goal: 9, prompt: 'Rom liegt am Rhein.', options: [], answer: 'vielleicht', accepted: [], solution: '', points: 1, lines: 0 },
+  ],
+};
+
+const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [] };
+const pictureTask = (patch: Record<string, unknown>, figure: Record<string, unknown> = {}) => ({
+  type: 'short',
+  goal: 1,
+  prompt: '',
+  options: [],
+  answer: '',
+  accepted: [],
+  solution: '',
+  points: 1,
+  lines: 1,
+  ...patch,
+  figure: { ...NO_FIGURE, ...figure },
+});
+
+/** What the AI answers when pictures are on offer: it only names the picture and the parts. */
+const PICTURE_ANSWER = {
+  title: 'Wissenstest: Der menschliche Körper',
+  intro: 'Du hast 15 Minuten Zeit.',
+  tasks: [
+    pictureTask({ type: 'label', prompt: 'Beschrifte die Teile 1 bis 4.', points: 1 }, { kind: 'diagram', name: 'gelenk', marks: ['sehne', 'Muskel', 'gelenkknorpel', 'erfunden', 'band'] }),
+    pictureTask({ prompt: 'Wie heisst das Teil mit der Nummer 1?', answer: 'Sehne', solution: 'Die Sehne verbindet Muskel und Knochen.' }, { kind: 'diagram', name: 'gelenk', marks: ['sehne'] }),
+    pictureTask({ type: 'label', prompt: 'Beschrifte Sehne und Muskel.' }, { kind: 'diagram', name: 'arm', marks: ['sehne', 'beuger'] }),
+    pictureTask({ prompt: 'Wie viele Kinder kommen mit dem Velo?', answer: '7', solution: 'Die Säule «Velo» reicht bis 7.' }, { kind: 'bar', title: 'Schulweg', unit: 'Kinder', labels: ['zu Fuss', 'Velo', 'Bus'], values: [12, 7, 4] }),
+    pictureTask({ type: 'truefalse', prompt: 'Die Sehne verbindet Muskel und Knochen.', answer: 'richtig' }),
+    // Not drawable: an unknown diagram, a diagram that was not offered, a chart without values, a label task without a diagram.
+    pictureTask({ prompt: 'Was zeigt die Nummer 1?', answer: 'Blatt' }, { kind: 'diagram', name: 'blume', marks: ['blatt'] }),
+    pictureTask({ prompt: 'Wie heisst Nummer 1?', answer: 'Pupille' }, { kind: 'diagram', name: 'auge', marks: ['pupille'] }),
+    pictureTask({ prompt: 'Lies den grössten Wert ab.', answer: '3' }, { kind: 'bar', title: 'Leer', labels: ['a'], values: [3] }),
+    pictureTask({ type: 'label', prompt: 'Beschrifte.' }),
+    pictureTask({ prompt: 'Wie spät ist es?', answer: '3 Uhr' }, { kind: 'clock', values: [3, 0] }),
+    // Not solvable: it talks about pictures it does not have, or names the part with another number.
+    pictureTask({ type: 'open', prompt: 'Vergleiche die beiden Bruchbilder. Welcher Bruch ist grösser?', answer: '3/4' }),
+    pictureTask({ prompt: 'Wie heisst das Teil mit der Nummer 2?', answer: 'die Sehne' }, { kind: 'diagram', name: 'gelenk', marks: ['sehne', 'muskel'] }),
   ],
 };
 
@@ -69,7 +106,9 @@ beforeEach(async () => {
     call.system.includes('prüfst Prüfungsaufgaben')
       ? DOC_CHECK
       : call.system.includes('Unterlagen zur Prüfungsvorbereitung')
-        ? DOC_ANSWER
+        ? call.system.includes('Bilder und Grafiken')
+          ? PICTURE_ANSWER
+          : DOC_ANSWER
         : call.system.includes('LERNKARTEN ZU LERNZIELEN')
           ? CARDS_ANSWER
           : call.system.includes('prüfst Lernkarten')
@@ -180,6 +219,16 @@ const TOPIC_FOR_DOC: TaskDocRequest['topic'] = {
   ],
 };
 
+const BODY_TOPIC: TaskDocRequest['topic'] = {
+  title: 'Der menschliche Körper',
+  subject: 'NMG',
+  level: '5. Klasse',
+  goals: [
+    { id: 'goal-0001', text: 'Du kannst die Teile eines Gelenks benennen.', content: 'Gelenkkopf, Gelenkpfanne, Knorpel, Kapsel, Bänder, Sehnen.' },
+    { id: 'goal-0002', text: 'Du kannst ein Säulendiagramm lesen.', content: 'Werte ablesen und vergleichen.' },
+  ],
+};
+
 const docRequest = (patch: Partial<TaskDocRequest> = {}): TaskDocRequest => ({
   topicId: 'topic-0001',
   topic: TOPIC_FOR_DOC,
@@ -255,6 +304,42 @@ describe('documents of «Aufgaben»', () => {
     expect(res.json().error).toBe('task_limit');
   });
 
+  it('offers fitting pictures to the AI, draws only what it can, and labels from the library', async () => {
+    const res = await post('/api/tasks/documents', docRequest({ topic: BODY_TOPIC, figures: true }));
+    const doc = await waitForDocument(res.json().document.id);
+    expect(doc.status).toBe('ready');
+    const call = ai.calls.find((c) => c.system.includes('Unterlagen zur Prüfungsvorbereitung'))!;
+    expect(call.system).toContain('gelenk – «Aufbau eines Gelenks»');
+    expect(call.system).toContain('sehne = Sehne');
+    expect(call.system).toContain('"bar" Säulendiagramm');
+    expect(call.system).not.toContain('"clock"');
+    const schema = call.body.response_format.json_schema.schema.properties.tasks.items;
+    expect(schema.required).toContain('figure');
+    expect(schema.properties.type.enum).toContain('label');
+    expect(schema.properties.figure.properties.kind.enum).toEqual(['none', 'diagram', 'bar', 'line', 'pie']);
+
+    expect(doc.tasks.map((t) => [t.type, t.figure?.kind ?? null])).toEqual([
+      ['label', 'diagram'],
+      ['short', 'diagram'],
+      ['label', 'diagram'],
+      ['short', 'bar'],
+      ['truefalse', null],
+    ]);
+    // The second look gets what the picture shows.
+    const check = ai.calls.find((c) => c.system.includes('prüfst Prüfungsaufgaben'))!;
+    expect(JSON.stringify(check.body.messages)).toContain('Nummer 1 = Sehne');
+  });
+
+  it('keeps pictures away from app versions that cannot show them', async () => {
+    const res = await post('/api/tasks/documents', docRequest({ topic: BODY_TOPIC }));
+    const doc = await waitForDocument(res.json().document.id);
+    const call = ai.calls.find((c) => c.system.includes('Unterlagen zur Prüfungsvorbereitung'))!;
+    expect(call.system).not.toContain('Bilder und Grafiken');
+    expect(call.system).toContain('Keine Bilder oder Skizzen voraussetzen.');
+    expect(call.body.response_format.json_schema.schema.properties.tasks.items.properties.figure).toBeUndefined();
+    expect(doc.tasks.every((t) => !t.figure)).toBe(true);
+  });
+
   it('needs a topic with goals', async () => {
     expect((await post('/api/tasks/documents', docRequest({ topic: { ...TOPIC_FOR_DOC, goals: [] } }))).statusCode).toBe(400);
   });
@@ -319,6 +404,57 @@ describe('document helpers', () => {
     expect(tasks[4]).toMatchObject({ type: 'short', options: [], answer: '1291' });
     // In a task sheet, choice questions keep their points.
     expect(toTasks(DOC_ANSWER, goals, 'exam')[0]!.points).toBe(3);
+  });
+
+  it('offers only pictures that fit the chosen goals', () => {
+    expect(figureOffer(docRequest({ topic: BODY_TOPIC }))).toEqual({ diagrams: [], graphics: [] });
+    const offer = figureOffer(docRequest({ topic: BODY_TOPIC, figures: true }));
+    expect(offer.diagrams[0]!.id).toBe('gelenk');
+    expect(offer.diagrams.map((d) => d.id)).toEqual(['gelenk', 'arm']);
+    // Only the chosen goals count: the second one is about charts, not about the body.
+    expect(figureOffer(docRequest({ topic: BODY_TOPIC, figures: true, goalIds: ['goal-0002'] })).diagrams.map((d) => d.id)).toEqual(['skelett', 'herz', 'atmung', 'verdauung', 'gelenk']);
+    expect(figureOffer(docRequest({ topic: { ...BODY_TOPIC, title: 'Mensch und Tier' }, figures: true, goalIds: ['goal-0002'] })).diagrams).toEqual([]);
+    expect(offer.graphics).toEqual(['bar', 'line', 'pie']);
+    // The Romans need no picture; a topic on fractions gets the fraction.
+    expect(figureOffer(docRequest({ figures: true }))).toEqual({ diagrams: [], graphics: [] });
+    const fractions = { ...TOPIC_FOR_DOC, title: 'Bruchrechnen', subject: 'Mathematik', goals: [{ id: 'g1', text: 'Du kannst Brüche erkennen.', content: 'Zähler, Nenner.' }] };
+    expect(figureOffer(docRequest({ topic: fractions, figures: true }))).toMatchObject({ diagrams: [], graphics: ['fraction'] });
+    expect(documentPrompt(docRequest({ topic: fractions, figures: true }))).toContain('"fraction" Bruchbild');
+  });
+
+  it('cleans picture tasks: parts and names from the library, nothing that cannot be drawn', () => {
+    const offer = figureOffer(docRequest({ topic: BODY_TOPIC, figures: true }));
+    const tasks = toTasks(PICTURE_ANSWER, BODY_TOPIC.goals, 'tasks', offer);
+    expect(tasks).toHaveLength(5);
+    // Beschriften: unknown parts are left out, one point and one line per part, the solution explains each part.
+    expect(tasks[0]).toMatchObject({
+      type: 'label',
+      prompt: 'Beschrifte die Teile 1 bis 4.',
+      figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel', 'gelenkknorpel', 'band'] },
+      answer: '1 Sehne · 2 Muskel · 3 Gelenkknorpel · 4 Band',
+      points: 4,
+      lines: 4,
+      accepted: [],
+    });
+    expect(tasks[0]!.solution.split('\n')).toHaveLength(4);
+    expect(tasks[0]!.solution).toContain('1 Sehne: Die Sehne verbindet den Muskel mit dem Knochen');
+    // A short question on a numbered part accepts the other names of the library.
+    expect(tasks[1]).toMatchObject({ type: 'short', answer: 'Sehne', accepted: ['Sehnen'], figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne'] } });
+    // A prompt that names the parts is replaced.
+    expect(tasks[2]).toMatchObject({ type: 'label', prompt: 'Beschrifte die Teile 1 bis 2.', answer: '1 Sehne · 2 Beuger (Bizeps)' });
+    expect(tasks[3]!.figure).toEqual({ kind: 'bar', title: 'Schulweg', unit: 'Kinder', labels: ['zu Fuss', 'Velo', 'Bus'], values: [12, 7, 4] });
+    expect(tasks[4]).toMatchObject({ type: 'truefalse', figure: null });
+    // Without an offer no task has a picture – those that need one are dropped.
+    expect(toTasks(PICTURE_ANSWER, BODY_TOPIC.goals, 'tasks').map((t) => t.prompt)).toEqual(['Die Sehne verbindet Muskel und Knochen.', 'Vergleiche die beiden Bruchbilder. Welcher Bruch ist grösser?']);
+    // «Bild» as a thing (a painting to measure) needs no picture.
+    const frame = { tasks: [pictureTask({ prompt: 'Ein rechteckiges Bild ist 4 cm breit und 6 cm lang. Wie gross ist die Fläche?', answer: '24 cm²' }), pictureTask({ prompt: 'Was zeigt das Säulendiagramm im Bild?', answer: 'x' })] };
+    expect(toTasks(frame, BODY_TOPIC.goals, 'tasks', offer).map((t) => t.answer)).toEqual(['24 cm²']);
+    // The right number is kept.
+    const right = { tasks: [pictureTask({ prompt: 'Wie heisst das Teil mit der Nummer 2?', answer: 'der Muskel' }, { kind: 'diagram', name: 'gelenk', marks: ['sehne', 'muskel'] })] };
+    expect(toTasks(right, BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(1);
+    // The check cannot change what a diagram is labelled with.
+    const checked = applyChecks(tasks, [{ index: 0, correct: false, reason: 'Falsch.', answer: 'Knochen', solution: 'x' }]);
+    expect(checked[0]).toEqual(tasks[0]);
   });
 
   it('keeps at most 20 results, the latest, ordered by time', () => {

@@ -1,4 +1,5 @@
 import type { DocAttempt, DocTask, LearnCard, LearnTopic, TaskDocument } from '../../../shared/types.ts';
+import { markedParts } from '../../../shared/figures.ts';
 import { checkTypedAnswer } from './learn.ts';
 import { grade, totalPoints } from './taskDocs.ts';
 
@@ -33,12 +34,47 @@ function asCard(task: DocTask): LearnCard {
   return { id: task.id, kind: 'qa', prompt: task.prompt, answer: task.answer, accepted: task.accepted, distractors: [] };
 }
 
+/** One numbered part of a «Beschriften» task with what was typed for it. */
+export interface LabelCheck {
+  number: number;
+  name: string;
+  given: string;
+  right: boolean;
+}
+
+/** The answer of a «Beschriften» task as it is stored: one line per number. */
+export function labelLines(answer: string | undefined, count: number): string[] {
+  const lines = (answer ?? '').split('\n');
+  return Array.from({ length: count }, (_, i) => lines[i] ?? '');
+}
+
 /**
- * Points of an answer the app can judge itself (choice, richtig/falsch, short answers), or null for
- * open tasks – those are judged with the sample solution.
+ * The numbered parts of a «Beschriften» task, each with the typed name and whether it counts – as kindly
+ * as everywhere (case, a small typo, another usual name of the part). Empty for other tasks.
+ */
+export function labelChecks(task: DocTask, answer: string | undefined): LabelCheck[] {
+  if (task.type !== 'label' || task.figure?.kind !== 'diagram') return [];
+  const parts = markedParts(task.figure);
+  const lines = labelLines(answer, parts.length);
+  return parts.map(({ number, part }, i) => {
+    const given = lines[i]!.trim();
+    const card: LearnCard = { id: `${task.id}-${number}`, kind: 'qa', prompt: '', answer: part.name, accepted: part.accepted, distractors: [] };
+    return { number, name: part.name, given, right: given !== '' && checkTypedAnswer(given, card).verdict !== 'wrong' };
+  });
+}
+
+/**
+ * Points of an answer the app can judge itself (choice, richtig/falsch, short answers, labels), or null
+ * for open tasks – those are judged with the sample solution.
  */
 export function autoScore(task: DocTask, answer: string | undefined): number | null {
   if (task.type === 'open') return null;
+  if (task.type === 'label') {
+    // Each part counts for itself; a picture that cannot be drawn is judged by hand.
+    const checks = labelChecks(task, answer);
+    if (checks.length === 0) return null;
+    return Math.round(((task.points * checks.filter((check) => check.right).length) / checks.length) * 2) / 2;
+  }
   const given = (answer ?? '').trim();
   if (!given) return 0;
   if (task.type === 'choice' || task.type === 'truefalse') return given.toLowerCase() === task.answer.toLowerCase() ? task.points : 0;

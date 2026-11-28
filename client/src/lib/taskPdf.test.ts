@@ -49,6 +49,48 @@ describe('PDF of a document', () => {
     expect(all).toContain('Notenskala');
   });
 
+  it('prints pictures on the task sheet, with numbered lines for the names', () => {
+    const withPictures: TaskDocument = {
+      ...doc,
+      kind: 'tasks',
+      tasks: [
+        {
+          id: 't1',
+          type: 'label',
+          goalId: null,
+          prompt: 'Beschrifte die Teile 1 bis 3.',
+          options: [],
+          answer: '1 Sehne · 2 Muskel · 3 Band',
+          accepted: [],
+          solution: '1 Sehne: verbindet Muskel und Knochen.\n2 Muskel: bewegt den Knochen.\n3 Band: verbindet Knochen.',
+          points: 3,
+          lines: 3,
+          doubt: '',
+          figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel', 'band'] },
+        },
+        { id: 't2', type: 'short', goalId: null, prompt: 'Welcher Bruch ist gefärbt?', options: [], answer: '3/8', accepted: [], solution: '', points: 1, lines: 1, doubt: '', figure: { kind: 'fraction', shape: 'circle', parts: 8, filled: 3 } },
+        // A picture that cannot be drawn is left out.
+        { id: 't3', type: 'short', goalId: null, prompt: 'Ohne Bild.', options: [], answer: 'x', accepted: [], solution: '', points: 1, lines: 1, doubt: '', figure: { kind: 'diagram', id: 'gibtsnicht', marks: ['a'] } },
+      ],
+    };
+    const sheet = buildPdf(withPictures, { ...topic, subject: 'NMG' }, 'tasks').content as { stack: { svg?: string; width?: number; columns?: unknown[] }[] }[];
+    const blocks = sheet.filter((block) => Array.isArray(block.stack));
+    const pictures = blocks.map((block) => block.stack.filter((part) => typeof part.svg === 'string'));
+    expect(pictures.map((p) => p.length)).toEqual([1, 1, 0]);
+    expect(pictures[0]![0]!.svg).toContain('<svg');
+    expect(pictures[0]![0]!.width).toBeLessThanOrEqual(300);
+    expect(pictures[1]![0]!.width).toBeLessThan(200);
+    // Three numbered lines for the names – and no name on the sheet.
+    const first = text(blocks[0]);
+    expect(first).toContain('"text":"1","bold":true');
+    expect(first).toContain('"text":"3","bold":true');
+    expect(text(sheet)).not.toContain('Sehne');
+    const solutions = text(buildPdf(withPictures, topic, 'solutions').content);
+    expect(solutions).toContain('1 Sehne · 2 Muskel · 3 Band');
+    expect(solutions).toContain('2 Muskel: bewegt den Knochen.');
+    expect(solutions).not.toContain('<svg');
+  });
+
   it('can be the solutions only', () => {
     const content = text(buildPdf(doc, topic, 'solutions').content);
     expect(content).toContain('Musterlösung');

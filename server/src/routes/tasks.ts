@@ -4,6 +4,7 @@ import type { Database } from '../db.ts';
 import { HttpError } from '../http.ts';
 import { countLearnUsage, countTaskUsage, deleteDocument, getDocument, getTaskUsage, listDocuments, saveDocument } from '../repo.ts';
 import { randomToken } from '../security.ts';
+import { figureFacts, getDiagram, markedParts, picturesFor, toFigure, type GraphicKind, type PictureOffer, type TaskFigure } from '../../../shared/figures.ts';
 import { topicGoalSchema } from '../schemas.ts';
 import {
   LIMITS,
@@ -207,6 +208,105 @@ const DIFFICULTY: Record<TaskDocRequest['difficulty'], string> = {
   hard: 'anspruchsvoll: mehr Anwenden, Begründen, Vergleichen und Transfer auf neue Beispiele',
 };
 
+/**
+ * The pictures the AI may use in a document: the diagrams of the library that fit the topic, and the
+ * graphics drawn from numbers. Empty for app versions that cannot show pictures yet.
+ */
+export type FigureOffer = PictureOffer;
+
+export function figureOffer(request: TaskDocRequest): FigureOffer {
+  if (!request.figures) return { diagrams: [], graphics: [] };
+  return picturesFor(request.topic, request.goalIds);
+}
+
+const offers = (offer: FigureOffer) => offer.diagrams.length > 0 || offer.graphics.length > 0;
+
+/** The schema of a document; with pictures on offer, every task also describes its figure. */
+function docSchema(offer: FigureOffer): object {
+  if (!offers(offer)) return DOC_SCHEMA;
+  const task = DOC_SCHEMA.properties.tasks.items;
+  const kinds = ['none', ...(offer.diagrams.length > 0 ? ['diagram'] : []), ...offer.graphics];
+  return {
+    ...DOC_SCHEMA,
+    properties: {
+      ...DOC_SCHEMA.properties,
+      tasks: {
+        type: 'array',
+        items: {
+          ...task,
+          required: [...task.required, 'figure'],
+          properties: {
+            ...task.properties,
+            type: { type: 'string', enum: [...task.properties.type.enum, ...(offer.diagrams.length > 0 ? ['label'] : [])] },
+            figure: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['kind', 'name', 'marks', 'title', 'unit', 'labels', 'values', 'range'],
+              properties: {
+                kind: { type: 'string', enum: kinds },
+                name: { type: 'string' },
+                marks: { type: 'array', items: { type: 'string' } },
+                title: { type: 'string' },
+                unit: { type: 'string' },
+                labels: { type: 'array', items: { type: 'string' } },
+                values: { type: 'array', items: { type: 'number' } },
+                range: { type: 'array', items: { type: 'number' } },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+const GRAPHIC_HELP: Record<GraphicKind, string> = {
+  bar: '"bar" Säulendiagramm: title, unit (was gezählt wird), labels und values gleich lang (2 bis 8 Werte). Die Werte sind einfache Zahlen, die sich an den Hilfslinien ablesen lassen.',
+  line: '"line" Liniendiagramm für einen Verlauf: title, unit, labels (z. B. Monate) und values gleich lang (3 bis 12 Werte).',
+  pie: '"pie" Kreisdiagramm für Anteile eines Ganzen: title, labels und values gleich lang (2 bis 6 Werte). values bestimmen nur die Grösse der Kreisteile; im Bild stehen der Titel und die labels. Schreibe in die labels, was die Kinder sehen sollen (z. B. "Velo 25 %" oder "Velo ¼"), aber nie die gesuchte Antwort.',
+  numberline: '"numberline" Zahlenstrahl: range = [von, bis, Schritt der Striche], values = die Zahlen an den Marken A, B, C … (im Bild steht nur der Buchstabe). Frage z. B. «Welche Zahl gehört zu A?».',
+  fraction: '"fraction" Bruchbild: name "circle" oder "bar", values = [Anzahl gleicher Teile, gefärbte Teile]. Frage z. B. «Welcher Bruch ist gefärbt?».',
+  clock: '"clock" Uhr mit Zeigern: values = [Stunde 0–23, Minute]. Im Bild steht keine Zeit. Frage z. B. «Wie spät ist es?».',
+  shape:
+    '"shape" Figur mit Massen: name "rectangle", "triangle" (rechtwinklig) oder "circle"; values = die Masse als Zahlen ([Breite, Höhe], [Grundseite, Höhe] bzw. [Radius]); labels = was an den Seiten steht, in derselben Reihenfolge, z. B. ["8 cm", "5 cm"] – beim Dreieck ein drittes Label für die schräge Seite, "?" für die gesuchte Grösse.',
+};
+
+/** What the AI is told about pictures: which ones there are and how a task asks for one. */
+export function figurePrompt(offer: FigureOffer, durationMin: number): string {
+  if (!offers(offer)) return '';
+  const lines = [
+    '',
+    'Bilder und Grafiken:',
+    '- Die App zeichnet die Bilder selbst, du wählst nur aus. Jede Aufgabe hat das Feld figure. Bei den meisten Aufgaben ist',
+    '  figure.kind "none" – dann bleiben alle anderen Felder von figure leer ("" bzw. []).',
+    '- Eine Aufgabe zeigt höchstens ein Bild – also keine Aufgabe, die zwei Bilder vergleicht. Eine Aufgabe mit figure.kind',
+    '  "none" darf kein Bild voraussetzen.',
+  ];
+  if (offer.diagrams.length > 0) {
+    lines.push(
+      `- Erstelle ${durationMin === 15 ? '1 bis 2' : '2 bis 3'} Aufgaben mit einem Schaubild, wenn es zu einem Lernziel passt: figure.kind "diagram", name = Kennung des`,
+      '  Schaubilds, marks = Kennungen der Teile, die im Bild eine Nummer bekommen (Nummer 1 ist das erste Teil in marks).',
+      '  Schaubilder und ihre Teile (Kennung = Name):',
+      ...offer.diagrams.map((diagram) => `  • ${diagram.id} – «${diagram.title}»: ${diagram.parts.map((part) => `${part.id} = ${part.name}`).join(', ')}`),
+      '  Zwei Arten von Aufgaben dazu:',
+      '  a) type "label" (Beschriften): 3 bis 6 Teile in marks. prompt z. B. «Beschrifte die Teile 1 bis 4.» – ohne die Namen zu',
+      '     nennen. answer, options und accepted bleiben leer, solution ebenfalls (die App kennt die Namen). points = Anzahl Teile.',
+      '  b) eine andere Aufgabenart zu einem oder zwei nummerierten Teilen, z. B. short «Wie heisst das Teil mit der Nummer 1?»',
+      '     oder open «Welche Aufgabe hat das Teil mit der Nummer 1?». Nenne im prompt nur die Nummer, nie den Namen.',
+      '  Nimm nur Teile, die zum Kernstoff und zur Stufe passen.',
+    );
+  }
+  if (offer.graphics.length > 0) {
+    lines.push(
+      '- Grafiken aus Zahlen – nur wo die Aufgabe das Ablesen oder Rechnen an der Grafik übt (der Rest ohne Bild):',
+      ...offer.graphics.map((kind) => `  • ${GRAPHIC_HELP[kind]}`),
+      '  Antwort und Musterlösung müssen genau zu den Zahlen der Grafik passen. Wiederhole im prompt nicht alle Zahlen – die',
+      '  Grafik zeigt sie.',
+    );
+  }
+  return lines.join('\n');
+}
+
 const DOC_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -236,7 +336,7 @@ const DOC_SCHEMA = {
   },
 } as const;
 
-export function documentPrompt(request: TaskDocRequest): string {
+export function documentPrompt(request: TaskDocRequest, offer: FigureOffer = figureOffer(request)): string {
   const { topic, kind, durationMin, difficulty } = request;
   const size = documentSize(kind, durationMin);
   const goals = topic.goals
@@ -272,7 +372,7 @@ Regeln:
 - Nur fachlich korrekte, eindeutige Aufgaben, die sich mit dem Kernstoff lösen lassen. Die Antwort darf nicht in
   der Aufgabe stehen. Keine Aufgabe doppelt.
 - prompt: klare Aufgabenstellung in der Du-Form. Bei Rechnungen Formeln mit Unicode-Zeichen (x², ½, √, ·, ÷, ≤),
-  kein LaTeX. Keine Bilder oder Skizzen voraussetzen.
+  kein LaTeX. ${offers(offer) ? 'Bilder gibt es nur über das Feld figure (siehe unten) – sonst keine Bilder oder Skizzen voraussetzen.' : 'Keine Bilder oder Skizzen voraussetzen.'}
 - options: nur bei choice, sonst leer. answer: bei choice der genaue Text der richtigen Antwort; bei truefalse
   «richtig» oder «falsch»; bei short die erwartete Antwort; bei open die Kernaussage der Lösung in einem Satz.
 - accepted: bei short weitere richtige Schreibweisen, sonst leer.
@@ -281,28 +381,75 @@ Regeln:
 - lines: Platz für die Antwort auf Papier in Zeilen – short 1, open 3 bis 10 je nach erwarteter Länge (Rechnungen
   mit Lösungsweg eher mehr), choice und truefalse 0.
 - title: z. B. «${KIND_LABEL[kind]}: ${topic.title}». intro: ein bis zwei Sätze Anleitung (Zeit, was erlaubt ist).
-- Schweizer Rechtschreibung (ss statt ß). Fremdsprachige Wörter exakt.
+- Schweizer Rechtschreibung (ss statt ß). Fremdsprachige Wörter exakt.${figurePrompt(offer, durationMin)}
 Antworte ausschliesslich mit JSON nach dem Schema.`;
 }
 
-const TYPES: readonly DocTaskType[] = ['choice', 'truefalse', 'short', 'open'];
+const TYPES: readonly DocTaskType[] = ['choice', 'truefalse', 'short', 'open', 'label'];
+
+/** A task that talks about a picture it does not have («Vergleiche die beiden Bruchbilder») cannot be solved. */
+const NEEDS_PICTURE =
+  /\b(?:(?:schau|bruch|kreis|balken)bild\w*|abbildung\w*|abgebildet\w*)\b|\b(?:im|beiden|folgenden?|obigen?|nebenstehenden?)\s+bild(?:er|ern|es)?\b|\b(?:im|aus dem)\s+\w*diagramm\b|\bin der grafik\b/i;
+
+/**
+ * A short answer that names a part of the diagram must be the part with the number the prompt asks for:
+ * «Wie heisst das Teil mit der Nummer 2?» with the name of part 3 would teach something wrong.
+ */
+function wrongNumber(prompt: string, answer: string, figure: TaskFigure | null): boolean {
+  if (figure?.kind !== 'diagram') return false;
+  const asked = [...prompt.matchAll(/\b(?:nummer|nr\.?|teil|ziffer|zahl)\s*(\d)\b/gi)].map((match) => Number(match[1]));
+  if (new Set(asked).size !== 1) return false;
+  const parts = markedParts(figure);
+  const names = (part: (typeof parts)[number]['part']) => [part.name, ...part.accepted].map(plain);
+  const meant = parts.find(({ number }) => number === asked[0]);
+  if (!meant) return true;
+  const given = plain(answer).replace(/^(?:der|die|das)\s+/, '');
+  return !names(meant.part).includes(given) && parts.some(({ part }) => names(part).includes(given));
+}
 const plain = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim();
 const longText = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 
-/** The model's tasks, cleaned: broken ones are dropped, the rest made consistent. */
-export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: TaskDocKind): DocTask[] {
+/**
+ * The model's tasks, cleaned: broken ones are dropped, the rest made consistent. A task whose picture
+ * cannot be drawn (unknown diagram, impossible numbers, not on offer) is dropped – it could not be solved.
+ */
+export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: TaskDocKind, offer: FigureOffer = { diagrams: [], graphics: [] }): DocTask[] {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tasks: DocTask[] = [];
   const seen = new Set<string>();
+  const offered = offer.diagrams.map((diagram) => diagram.id);
   for (const item of Array.isArray(data.tasks) ? data.tasks : []) {
     if (!item || typeof item !== 'object') continue;
     const task = item as Record<string, unknown>;
     let type: DocTaskType = TYPES.includes(task.type as DocTaskType) ? (task.type as DocTaskType) : 'open';
-    const prompt = longText(task.prompt, 1200);
+    let prompt = longText(task.prompt, 1200);
     let answer = longText(task.answer, 600);
-    if (!prompt || seen.has(plain(prompt))) continue;
+
+    // The picture, if the task asks for one.
+    const wanted = task.figure && typeof task.figure === 'object' ? (task.figure as Record<string, unknown>).kind : 'none';
+    let figure = wanted && wanted !== 'none' ? toFigure(task.figure, offered) : null;
+    if (figure && figure.kind !== 'diagram' && !offer.graphics.includes(figure.kind)) figure = null;
+    if (wanted && wanted !== 'none' && !figure) continue;
+    if (!figure && offers(offer) && NEEDS_PICTURE.test(prompt)) continue;
+    let solution = longText(task.solution, 3000);
+    let labelled = 0;
+    if (type === 'label') {
+      // Beschriften: names and explanations come from the library, not from the model.
+      if (!figure || figure.kind !== 'diagram') continue;
+      const parts = markedParts(figure);
+      if (parts.length < 2) continue;
+      labelled = parts.length;
+      // A prompt that names the parts would give the answer away.
+      const words = plain(prompt).split(/[^a-zäöüéèàç]+/);
+      if (parts.some(({ part }) => words.includes(plain(part.name)))) prompt = '';
+      prompt ||= `Beschrifte die Teile 1 bis ${parts.length}.`;
+      answer = parts.map(({ number, part }) => `${number} ${part.name}`).join(' · ');
+      solution = parts.map(({ number, part }) => `${number} ${part.name}: ${part.info}`).join('\n');
+    }
+    const key = plain(prompt) + (figure ? `|${JSON.stringify(figure)}` : '');
+    if (!prompt || seen.has(key)) continue;
     let options = type === 'choice' ? [...new Set((Array.isArray(task.options) ? task.options : []).map((o) => text(o, 200)).filter(Boolean))].slice(0, 5) : [];
     if (type === 'choice') {
       const right = options.find((o) => plain(o) === plain(answer));
@@ -319,8 +466,13 @@ export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: Task
       else if (value.startsWith('falsch') || value === 'false') answer = 'falsch';
       else continue;
     }
-    if (!answer) continue;
-    seen.add(plain(prompt));
+    if (!answer || (type === 'short' && wrongNumber(prompt, answer, figure))) continue;
+    seen.add(key);
+    // A short answer that names a numbered part: the other names of the library count too.
+    const named =
+      type === 'short' && figure?.kind === 'diagram'
+        ? getDiagram(figure.id)?.parts.find((part) => figure.marks.includes(part.id) && [part.name, ...part.accepted].some((name) => plain(name) === plain(answer)))
+        : undefined;
     const goalNumber = typeof task.goal === 'number' ? task.goal : NaN;
     const goal = goals[goalNumber - 1];
     const defaultLines = type === 'open' ? 5 : type === 'short' ? 1 : 0;
@@ -331,11 +483,13 @@ export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: Task
       prompt,
       options,
       answer,
-      accepted: type === 'short' ? texts(task.accepted, 6).filter((a) => plain(a) !== plain(answer)) : [],
-      solution: longText(task.solution, 3000),
-      points: kind === 'quiz' && type !== 'open' ? 1 : clamp(task.points, 1, 20, type === 'open' ? 3 : 1),
-      lines: type === 'choice' || type === 'truefalse' ? 0 : clamp(task.lines, 1, 16, defaultLines),
+      accepted: type === 'short' ? [...new Set([...texts(task.accepted, 6), ...(named ? [named.name, ...named.accepted] : [])])].filter((a) => plain(a) !== plain(answer)).slice(0, 10) : [],
+      solution,
+      // One point for every part to label.
+      points: labelled > 0 ? labelled : kind === 'quiz' && type !== 'open' ? 1 : clamp(task.points, 1, 20, type === 'open' ? 3 : 1),
+      lines: labelled > 0 ? labelled : type === 'choice' || type === 'truefalse' ? 0 : clamp(task.lines, 1, 16, defaultLines),
       doubt: '',
+      figure,
     });
     if (tasks.length >= LIMITS.tasksPerDocument) break;
   }
@@ -387,7 +541,7 @@ async function checkTasks(config: LearnConfig, tasks: DocTask[], log: FastifyBas
           content: tasks
             .map(
               (task, i) =>
-                `${i}. [${task.type}] ${task.prompt}${task.options.length ? ` | Antworten: ${task.options.join(' / ')}` : ''} | Antwort: ${task.answer} | Musterlösung: ${task.solution}`,
+                `${i}. [${task.type}] ${task.prompt}${task.figure ? ` | Bild dazu: ${figureFacts(task.figure)}` : ''}${task.options.length ? ` | Antworten: ${task.options.join(' / ')}` : ''} | Antwort: ${task.answer} | Musterlösung: ${task.solution.replace(/\n/g, ' ')}`,
             )
             .join('\n'),
         },
@@ -409,7 +563,8 @@ export function applyChecks(tasks: DocTask[], checks: unknown): DocTask[] {
   for (const item of Array.isArray(checks) ? checks : []) {
     const check = item as { index?: unknown; correct?: unknown; reason?: unknown; answer?: unknown; solution?: unknown };
     const task = typeof check.index === 'number' ? result[check.index] : undefined;
-    if (!task || check.correct !== false) continue;
+    // What a diagram is labelled with comes from the library – the check has no say in it.
+    if (!task || check.correct !== false || task.type === 'label') continue;
     const reason = shorten(text(check.reason, 400), 160) || 'Bitte prüfen.';
     let answer = text(check.answer, 600);
     if (task.type === 'choice') answer = task.options.find((o) => plain(o) === plain(answer)) ?? '';
@@ -504,6 +659,7 @@ const docRequestSchema = z.object({
   durationMin: z.union([z.literal(15), z.literal(30), z.literal(45)]),
   difficulty: z.enum(['easy', 'mixed', 'hard']),
   goalIds: z.array(z.string().max(64)).max(LIMITS.goalsPerTopic),
+  figures: z.boolean().optional(),
 });
 
 const docIdSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{10,64}$/, 'Ungültige Unterlage.') });
@@ -729,16 +885,17 @@ async function writeDocument(
   log: FastifyBaseLogger,
 ): Promise<Pick<TaskDocument, 'title' | 'intro' | 'tasks'>> {
   const goals = request.topic.goals;
+  const offer = figureOffer(request);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const raw = (await chat(
         config,
         {
           messages: [
-            { role: 'system', content: documentPrompt(request) },
+            { role: 'system', content: documentPrompt(request, offer) },
             { role: 'user', content: 'Erstelle die Unterlage mit Musterlösungen.' },
           ],
-          response_format: { type: 'json_schema', json_schema: { name: 'unterlage', strict: true, schema: DOC_SCHEMA } },
+          response_format: { type: 'json_schema', json_schema: { name: 'unterlage', strict: true, schema: docSchema(offer) } },
           reasoning_effort: 'none',
           temperature: 0.4,
           max_tokens: 14000,
@@ -746,7 +903,7 @@ async function writeDocument(
         'document',
         log,
       )) as Record<string, unknown>;
-      let tasks = toTasks(raw, goals, request.kind);
+      let tasks = toTasks(raw, goals, request.kind, offer);
       if (tasks.length < 3) throw new UpstreamError('too few tasks');
       try {
         tasks = await checkTasks(config, tasks, log);
@@ -756,7 +913,8 @@ async function writeDocument(
       }
       return {
         title: text(raw.title, 120) || `${KIND_LABEL[request.kind]}: ${request.topic.title}`,
-        intro: text(raw.intro, 400),
+        // «Bearbeite die 8 Aufgaben» – if some were dropped, the number would be wrong.
+        intro: text(raw.intro, 400).replace(/\b\d+(?=\s+(?:Aufgaben|Fragen)\b)/g, String(tasks.length)),
         tasks,
       };
     } catch (error) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocTask, TaskDocument } from '../../../shared/types.ts';
-import { attemptSummary, autoScore, goalStatus, latestAttempt, weakGoals } from './taskResults.ts';
+import { attemptSummary, autoScore, goalStatus, labelChecks, labelLines, latestAttempt, weakGoals } from './taskResults.ts';
 
 const task = (patch: Partial<DocTask>): DocTask => ({
   id: 't1',
@@ -44,6 +44,39 @@ describe('results of «Aufgaben»', () => {
     expect(autoScore(task({}), 'Aventicum')).toBe(0);
     expect(autoScore(task({}), '  ')).toBe(0);
     expect(autoScore(task({ type: 'open' }), 'egal')).toBeNull();
+  });
+
+  it('judges every part of a labelled picture for itself', () => {
+    const label = task({
+      type: 'label',
+      prompt: 'Beschrifte die Teile 1 bis 4.',
+      answer: '1 Sehne · 2 Muskel · 3 Gelenkknorpel · 4 Band',
+      accepted: [],
+      points: 4,
+      lines: 4,
+      figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel', 'gelenkknorpel', 'band'] },
+    });
+    // One line per number: a small typo and another usual name count, a wrong part does not.
+    const answer = 'sehne\nMuskle\nKnorpel\nSehne';
+    expect(labelChecks(label, answer).map((c) => [c.number, c.name, c.given, c.right])).toEqual([
+      [1, 'Sehne', 'sehne', true],
+      [2, 'Muskel', 'Muskle', true],
+      [3, 'Gelenkknorpel', 'Knorpel', true],
+      [4, 'Band', 'Sehne', false],
+    ]);
+    expect(autoScore(label, answer)).toBe(3);
+    expect(autoScore(label, 'Sehne')).toBe(1);
+    expect(autoScore(label, '\n\n\n')).toBe(0);
+    expect(autoScore(label, undefined)).toBe(0);
+    expect(autoScore(label, 'Sehne\nMuskel\nGelenkknorpel\nBänder')).toBe(4);
+    // Points that are not the number of parts are shared out, in halves.
+    expect(autoScore({ ...label, points: 2 }, answer)).toBe(1.5);
+    expect(labelLines('a\nb', 4)).toEqual(['a', 'b', '', '']);
+    // Other tasks have no labels; a picture that cannot be drawn is judged by hand.
+    expect(labelChecks(task({}), 'x')).toEqual([]);
+    expect(autoScore({ ...label, figure: null }, answer)).toBeNull();
+    // A short question on a picture is judged like any short answer.
+    expect(autoScore(task({ answer: 'Sehne', accepted: ['Sehnen'], figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne'] } }), 'die Sehnen')).toBe(1);
   });
 
   it('sums the points and gives the grade of a practice exam', () => {

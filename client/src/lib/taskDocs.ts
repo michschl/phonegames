@@ -16,6 +16,7 @@ export const TYPE_LABEL: Record<DocTask['type'], string> = {
   truefalse: 'Richtig oder falsch',
   short: 'Kurzantwort',
   open: 'Ausführlich',
+  label: 'Beschriften',
 };
 
 export function totalPoints(doc: Pick<TaskDocument, 'tasks'>): number {

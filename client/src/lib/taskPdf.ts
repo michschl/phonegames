@@ -1,4 +1,5 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { figureSize, figureSvg, toFigure } from '../../../shared/figures.ts';
 import type { DocTask, LearnTopic, TaskDocument } from '../../../shared/types.ts';
 import { gradeScale, KIND_INFO, pdfFilename, totalPoints, usesGrid } from './taskDocs.ts';
 
@@ -14,6 +15,7 @@ const INK = '#1b1033';
 const MUTED = '#6b6480';
 const LINE = '#b9b3c9';
 const WIDTH = 515; // A4 minus the margins, in points
+const INDENT = 28; // answers stand under the task text, right of its number
 const ROW = 22;
 
 /** A small square to tick. */
@@ -21,14 +23,15 @@ function box(): Content {
   return { width: 16, stack: [{ canvas: [{ type: 'rect', x: 0, y: 2, w: 9, h: 9, lineWidth: 0.8, lineColor: INK }] }] } as Content;
 }
 
-function answerSpace(lines: number, grid: boolean): Content {
+function answerSpace(lines: number, grid: boolean, width = WIDTH): Content {
   const height = lines * ROW;
   if (grid) {
     // Squares of 5 mm (14.17 pt) for calculations.
     const step = 14.17;
     const shapes: { type: 'line'; x1: number; y1: number; x2: number; y2: number; lineWidth: number; lineColor: string }[] = [];
-    for (let y = 0; y <= height; y += step) shapes.push({ type: 'line', x1: 0, y1: y, x2: WIDTH, y2: y, lineWidth: 0.3, lineColor: LINE });
-    for (let x = 0; x <= WIDTH; x += step) shapes.push({ type: 'line', x1: x, y1: 0, x2: x, y2: height, lineWidth: 0.3, lineColor: LINE });
+    const right = Math.floor(width / step) * step;
+    for (let y = 0; y <= height; y += step) shapes.push({ type: 'line', x1: 0, y1: y, x2: right, y2: y, lineWidth: 0.3, lineColor: LINE });
+    for (let x = 0; x <= width; x += step) shapes.push({ type: 'line', x1: x, y1: 0, x2: x, y2: height, lineWidth: 0.3, lineColor: LINE });
     return { canvas: shapes, margin: [0, 6, 0, 0] };
   }
   return {
@@ -36,13 +39,37 @@ function answerSpace(lines: number, grid: boolean): Content {
       type: 'line' as const,
       x1: 0,
       y1: (i + 1) * ROW,
-      x2: WIDTH,
+      x2: width,
       y2: (i + 1) * ROW,
       lineWidth: 0.6,
       lineColor: LINE,
     })),
     margin: [0, 0, 0, 4],
   };
+}
+
+/** The picture of a task, as large as it reads well on paper (at most 60 % of the width). */
+function figureBlock(task: DocTask): Content[] {
+  const figure = toFigure(task.figure);
+  if (!figure) return [];
+  const svg = figureSvg(figure);
+  const size = figureSize(svg);
+  const width = Math.min(300, size.width * 0.72, (250 / size.height) * size.width);
+  return [{ svg, width, alignment: 'center', margin: [28, 8, 0, 6] } as Content];
+}
+
+/** Numbered lines for the names of the parts of a diagram, in two columns. */
+function labelSpace(count: number): Content {
+  const cell = (n: number): Content => ({
+    columns: [
+      { text: String(n), bold: true, width: 18 },
+      { canvas: [{ type: 'line', x1: 0, y1: 14, x2: 200, y2: 14, lineWidth: 0.6, lineColor: LINE }], width: 204 },
+    ],
+    margin: [0, 7, 0, 0],
+  });
+  const half = Math.ceil(count / 2);
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
+  return { columns: [{ stack: numbers.slice(0, half).map(cell), width: 232 }, { stack: numbers.slice(half).map(cell), width: '*' }], margin: [28, 0, 0, 0] };
 }
 
 function points(task: DocTask): string {
@@ -59,8 +86,11 @@ function taskBlock(task: DocTask, index: number, grid: boolean): Content {
       ],
       columnGap: 6,
     },
+    ...figureBlock(task),
   ];
-  if (task.type === 'choice') {
+  if (task.type === 'label') {
+    body.push(labelSpace(Math.max(1, task.lines)));
+  } else if (task.type === 'choice') {
     body.push({
       stack: task.options.map((option, i) => ({
         columns: [box(), { text: `${String.fromCharCode(65 + i)}   ${option}`, width: '*' }],
@@ -73,7 +103,8 @@ function taskBlock(task: DocTask, index: number, grid: boolean): Content {
       margin: [28, 6, 0, 0],
     });
   } else {
-    body.push({ ...(answerSpace(Math.max(1, task.lines), grid && task.type === 'open') as object), margin: [28, 4, 0, 0] } as Content);
+    // The space is indented like the text – so it is that much narrower, or it would run into the margin.
+    body.push({ ...(answerSpace(Math.max(1, task.lines), grid && task.type === 'open', WIDTH - INDENT) as object), margin: [INDENT, 4, 0, 0] } as Content);
   }
   return { stack: body, unbreakable: true, margin: [0, 0, 0, 14] };
 }
@@ -82,7 +113,7 @@ function solutionBlock(task: DocTask, index: number): Content {
   const answer =
     task.type === 'choice'
       ? `${String.fromCharCode(65 + Math.max(0, task.options.indexOf(task.answer)))} – ${task.answer}`
-      : task.type === 'truefalse'
+      : task.type === 'truefalse' || task.type === 'label'
         ? task.answer
         : task.answer + (task.accepted.length > 0 ? `  (auch richtig: ${task.accepted.join(', ')})` : '');
   return {
