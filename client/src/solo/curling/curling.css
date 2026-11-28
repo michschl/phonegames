@@ -1,0 +1,395 @@
+/* Polar-Curling – what lies over and around the 3D picture. */
+
+.curl-shell .gs__body {
+  gap: 8px;
+}
+
+.curl-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+}
+
+.curl-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+
+.curl-team.is-them {
+  justify-content: flex-end;
+}
+
+/* Whose turn it is. */
+.curl-team.is-on {
+  border-color: var(--team);
+  background: color-mix(in srgb, var(--team) 22%, transparent);
+}
+
+.curl-team b {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.curl-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.curl-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--team);
+  opacity: 0.55;
+}
+
+.curl-dot.is-left {
+  background: var(--team);
+  opacity: 1;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--team) 70%, transparent);
+}
+
+.curl-points {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.curl-stage {
+  background: #06122a;
+  cursor: grab;
+}
+
+.curl-stage:active {
+  cursor: grabbing;
+}
+
+.curl-stage:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The house from above, with every stone – and where the next one would stop. */
+.curl-mapbox {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.curl-map {
+  display: block;
+  width: clamp(84px, 27vw, 124px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  background: rgba(196, 230, 248, 0.92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.3s;
+}
+
+.curl-stage.is-score .curl-mapbox,
+.curl-stage.is-over .curl-mapbox,
+.curl-stage.is-intro .curl-mapbox {
+  opacity: 0;
+}
+
+.curl-lying {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(8, 18, 40, 0.78);
+  border: 2px solid var(--team);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* How hard the stone is thrown, while the finger pulls. */
+.curl-power {
+  --p: 0;
+  position: absolute;
+  left: 12px;
+  top: 22%;
+  bottom: 14%;
+  width: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  background: rgba(8, 18, 40, 0.6);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.curl-power.is-on {
+  opacity: 1;
+}
+
+.curl-power__fill {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: linear-gradient(0deg, #2ec5ff, #9be15d 40%, #ffd23f 70%, #ff4f6d);
+  clip-path: inset(calc((1 - var(--p)) * 100%) 0 0 0 round 999px);
+}
+
+.curl-power__mark {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 2px;
+  background: #fff;
+}
+
+.curl-power__hard {
+  position: absolute;
+  left: 50%;
+  top: -24px;
+  transform: translateX(-50%);
+  font-size: 15px;
+}
+
+/* The skip shouts. */
+.curl-call {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  margin: 0;
+  transform-origin: left center;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 8.5vw, 40px);
+  font-weight: 800;
+  color: #fff;
+  text-shadow:
+    0 3px 0 var(--ink),
+    0 0 22px rgba(46, 197, 255, 0.9);
+  pointer-events: none;
+  animation: curl-call 0.34s ease-in-out infinite alternate;
+}
+
+@keyframes curl-call {
+  to {
+    transform: scale(1.12) rotate(-3deg);
+  }
+}
+
+/* The first time: a finger shows how to pull back, and how to rub the ice. */
+.curl-finger {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  margin-left: -22px;
+  font-size: 44px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+  pointer-events: none;
+}
+
+.curl-finger.is-pull {
+  animation: curl-pull 1.9s ease-in-out infinite;
+}
+
+.curl-finger.is-rub {
+  top: 62%;
+  animation: curl-rub 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes curl-pull {
+  0%,
+  15% {
+    transform: translateY(0) scale(1.15);
+    opacity: 0;
+  }
+  25% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(110px) scale(1);
+    opacity: 1;
+  }
+  85%,
+  100% {
+    transform: translateY(110px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes curl-rub {
+  from {
+    transform: translateX(-70px) rotate(-8deg);
+  }
+  to {
+    transform: translateX(70px) rotate(8deg);
+  }
+}
+
+.curl-banner {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 12px 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 20px;
+  border: 2.5px solid var(--ink);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 5px 0 var(--ink);
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+  animation: curl-banner 0.45s var(--ease-spring);
+}
+
+.curl-banner strong {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 7vw, 30px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.curl-banner span {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+@keyframes curl-banner {
+  from {
+    transform: translate(-50%, -30%) scale(0.7);
+    opacity: 0;
+  }
+}
+
+/* While the stones are counted, the house stays free. */
+.curl-stage.is-score .curl-banner {
+  top: 80%;
+}
+
+.curl-stage.is-over .curl-banner {
+  top: 24%;
+}
+
+.curl-stage .arena-flash {
+  top: 20%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  text-align: center;
+  font-size: clamp(24px, 8vw, 34px);
+  animation-duration: 1.25s;
+}
+
+.arena-flash.is-ok {
+  color: #ffe27a;
+}
+
+.curl-bar {
+  display: grid;
+  gap: 8px;
+}
+
+/* The switch stands on white: dark writing, although the screen around it is a night. */
+.curl-bar .segmented button {
+  color: #5d5773;
+}
+
+.curl-bar .segmented button.is-active {
+  color: var(--ink);
+}
+
+.curl-status {
+  margin: 0;
+  min-height: 2.6em;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+/* A phone held sideways: the ice gets the whole height, the rest stands beside it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .curl-shell .gs__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 30%);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .curl-stage {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  /* In the narrow column the score stands above the two teams. */
+  .curl-score {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+  }
+
+  .curl-points {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    text-align: center;
+  }
+
+  .curl-team {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .curl-bar {
+    grid-column: 2;
+    grid-row: 2;
+    align-content: start;
+  }
+
+  .curl-status {
+    min-height: 0;
+    font-size: 14px;
+  }
+
+  .curl-points {
+    font-size: 20px;
+  }
+
+  .curl-map {
+    width: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curl-call,
+  .curl-banner,
+  .curl-finger {
+    animation: none;
+  }
+
+  .curl-finger.is-pull {
+    transform: translateY(60px);
+  }
+}

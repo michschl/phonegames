@@ -3,7 +3,7 @@ import type { SoloGame } from './types.ts';
 
 /*
  * «Allein spielen»: games for one person, for 6 to 12 years. Each trains a skill – reacting, steering,
- * remembering, recognising patterns, sorting – in short rounds. With «Belohnungen» on, a round costs
+ * remembering, recognising patterns, sorting, aiming, listening – in short rounds. With «Belohnungen» on, a round costs
  * coins that are earned by learning.
  */
 export const SOLO_GAMES: SoloGame[] = [
@@ -85,6 +85,58 @@ export const SOLO_GAMES: SoloGame[] = [
     },
     duration: '1–2 Min.',
     Play: lazy(() => import('./sortier/SortierGame.tsx')),
+  },
+  {
+    id: 'curling',
+    name: 'Polar-Curling',
+    tagline: 'Zielen, wischen, Pinguine schlagen',
+    description: 'Curling unter Polarlichtern: Schieb deine Steine übers Eis, wisch ihnen den Weg frei und bring sie näher an die Mitte als die Pinguine. Wer wagt, kickt ihre Steine einfach raus.',
+    emoji: '🥌',
+    colors: ['#2ec5ff', '#8b5cf6'],
+    skills: ['Zielen', 'Gefühl', 'Taktik'],
+    rules: {
+      1: [
+        'Tippe irgendwo, zieh zurück und lass los – je weiter du ziehst, desto fester der Wurf.',
+        'Der Ring zeigt, wo der Stein liegen bleibt. Reib schnell übers Eis: Gewischt gleitet er weiter.',
+        'Wer am Schluss näher an der Mitte liegt, punktet – für jeden Stein, der besser liegt als der beste der Pinguine.',
+        '2 Ends mit je 3 Steinen. Steine der Pinguine darfst du rauskicken.',
+      ],
+      2: [
+        'Tippe irgendwo, zieh zurück und lass los – je weiter du ziehst, desto fester der Wurf.',
+        'Der Stein läuft eine Kurve: Wähle, ob nach links oder rechts. So kommst du um andere Steine herum.',
+        'Reib schnell übers Eis: Gewischt gleitet der Stein weiter und gerader.',
+        '3 Ends mit je 4 Steinen. Wer näher an der Mitte liegt, punktet für jeden besseren Stein.',
+      ],
+    },
+    duration: '3–5 Min.',
+    needs3d: true,
+    Play: lazy(() => import('./curling/CurlingGame.tsx')),
+  },
+  {
+    id: 'frosch',
+    name: 'Frosch-Konzert',
+    tagline: 'Zuhören, merken, nachquaken',
+    description: 'Die Leuchtfrösche singen dir eine Melodie vor – tippe sie in derselben Reihenfolge nach. Mit jeder Runde kommt ein Ton dazu, und der Teich leuchtet heller.',
+    emoji: '🐸',
+    colors: ['#22c58b', '#3a5bff'],
+    skills: ['Merken', 'Zuhören', 'Reihenfolge'],
+    rules: {
+      1: [
+        'Vier Frösche singen eine Melodie vor: Schau und hör gut zu.',
+        'Dann bist du dran: Tippe die Frösche in derselben Reihenfolge an.',
+        'Jede Runde kommt ein Ton dazu. Fehlerfrei gibt es mehr Punkte.',
+        'Beim falschen Frosch hüpft er ins Wasser, und du hörst die Melodie nochmals. Nach drei Fehlern ist das Konzert aus.',
+      ],
+      2: [
+        'Sechs Frösche singen eine Melodie vor: Schau und hör gut zu.',
+        'Dann bist du dran: Tippe die Frösche in derselben Reihenfolge an.',
+        'Jede Runde kommt ein Ton dazu, und die Frösche singen schneller. Fehlerfrei gibt es mehr Punkte.',
+        'Beim falschen Frosch hüpft er ins Wasser, und du hörst die Melodie nochmals. Nach drei Fehlern ist das Konzert aus.',
+      ],
+    },
+    duration: '1–3 Min.',
+    needs3d: true,
+    Play: lazy(() => import('./frosch/FroschGame.tsx')),
   },
 ];
 

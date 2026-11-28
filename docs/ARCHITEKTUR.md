@@ -111,7 +111,7 @@ Regeln für Lesbarkeit und Bedienbarkeit (geprüft mit axe-core gegen WCAG 2.2 A
   stehen sie oben.
 - **Bilder der Spiele:** Die Kacheln, Startseiten und Einträge in «Entdecken» von «Allein» und «Arena» zeigen echte
   Aufnahmen aus den Spielen (`client/public/covers/solo-<id>.webp` bzw. `arena-<id>.webp`, 360 px breit, zusammen
-  unter 80 KB, im Offline-Cache). Sie wurden mit Playwright im Grafikmodus «Schön» aufgenommen, zugeschnitten und als
+  rund 100 KB, im Offline-Cache). Sie wurden mit Playwright im Grafikmodus «Schön» aufgenommen, zugeschnitten und als
   WebP gespeichert; ändert sich ein Spiel sichtbar, werden sie neu aufgenommen. Das Emoji bleibt als Sticker daneben – fehlt ein Bild, steht die Kachel trotzdem.
 - **Lernen sichtbar machen** ([`components/LearnCharts.tsx`](../client/src/components/LearnCharts.tsx)): Jeder Stapel
   zeigt seinen Lernstand als Balken in den Farben der fünf Fächer (`stackMastery()`: über alle Lernenden, neue Karten
@@ -481,8 +481,8 @@ schlecht in Karten fassen lässt.
   bekommen `level` (1 = 6–9, 2 = 8–12 Jahre), die Person und – im Rennen – das Auto; sie melden Punkte, Sterne und
   eine Zusammenfassung zurück. Die Regeln (Memo-Punkte, Muster-Rätsel, Sortier-Sets, Tempo) stehen getestet in
   `solo/logic.ts`; das Rennen zeichnet auf ein Canvas.
-- **Entdecken** (`pages/DiscoverPage.tsx`) führt alle drei Kataloge zusammen: `GAMES` (18), `SOLO_GAMES` (5) und
-  `ARENA_GAMES` (8) als Einträge einer Liste – blendet die Familie die Arena aus, fehlen ihre Spiele (22). Ohne Filter
+- **Entdecken** (`pages/DiscoverPage.tsx`) führt alle drei Kataloge zusammen: `GAMES` (18), `SOLO_GAMES` (7) und
+  `ARENA_GAMES` (8) als Einträge einer Liste – blendet die Familie die Arena aus, fehlen ihre Spiele (25). Ohne Filter
   stehen «⭐ Tagestipp» (ein Spiel für die Runde, für alle am selben Tag gleich) und drei Abschnitte «Zusammen spielen»,
   «Allein spielen», «Arena» mit Anzahl; mit Suche oder Filter eine gemeinsame Liste «N Spiele gefunden» (Spiele für die
   Runde zuerst, dann «Allein», Arena, «Demnächst»). Nur Spiele für die Runde lassen sich zu «Meine Spiele»
@@ -491,6 +491,37 @@ schlecht in Karten fassen lässt.
   durchsucht auch, was ein Spiel übt (`skills`); für die Kategorien tragen die Spiele von «Allein» die Etiketten
   «Allein» und «Kinder», die der Arena «Allein» und «Arena». Die Grösse «1» zeigt «Allein» und Arena sowie Spiele
   für die Runde mit `minPlayers: 1` (Werkzeuge mit `noGroup` nicht).
+- **Frosch-Konzert** ist ein Merkspiel mit Tonfolgen in 3D (`needs3d`): Leuchtfrösche singen eine Melodie vor, man
+  tippt sie nach. Die Regeln stehen in `solo/logic.ts` (`growMelody`: ein Ton mehr pro Runde, nie dreimal derselbe
+  Frosch hintereinander; `concertBeat`: das Tempo; Punkte und Sterne nach der längsten Melodie; drei Herzen). Die
+  sechs Stimmen bilden eine pentatonische Tonleiter, tiefe Stimmen sind grosse Frösche; jede Folge klingt freundlich.
+  Der Teich ([`solo/frosch/`](../client/src/solo/frosch/)) ist von oben gesehen: Ein eigener Shader zeichnet das
+  Wasser mit gespiegelten Sternen und Mond, bis zu acht Wellenringen (wo ein Frosch singt, ins Wasser springt oder
+  ein Finger das Wasser berührt) und Farbschleiern, die mit der Länge der Melodie zunehmen – dazu Glühwürmchen.
+  Über jedem Frosch liegt ein unsichtbarer Knopf (Position aus der Projektion der Kamera, neu berechnet, wenn sich
+  das Seitenverhältnis ändert): Tippen, Tab und Enter oder die Ziffern 1–6 spielen den Frosch; er trägt `data-lit`,
+  solange der Frosch singt – daran hört der Browser-Test die Melodie ab. Im Hochformat sitzen die Frösche zu zweit
+  nebeneinander, im Querformat in zwei Reihen; die Kamera sucht den nächsten Standort, von dem alle unter die
+  Schrift passen. Der Ablauf läuft nach der Uhr, nicht nach Bildern, damit die Melodie auf einem langsamen Gerät
+  nicht schleppt.
+- **Polar-Curling** ist ein Einzelspiel in 3D (`needs3d` in der Registry; ohne 3D-Grafik startet es nicht).
+  Regeln und Physik stehen ohne three.js in [`solo/curling.ts`](../client/src/solo/curling.ts): die Bahn in Metern,
+  feste Schritte von 1/120 s (`step`), Reibung, der Dreh (die Bahn biegt umso stärker, je langsamer der Stein ist),
+  Wischen (weniger Reibung, weniger Kurve), Stösse zwischen Steinen, Seitenlinie, hintere Linie und Hog-Linie, die
+  Wertung eines Ends (`scoreEnd`) und die Punkte fürs Spiel. Die Pinguine spielen damit selbst: `chooseShot` probiert
+  rund 150 bis 330 Würfe im Kopf durch (`simulate`), nimmt den besten und lässt dann die Flosse zittern (`PENGUINS`:
+  wie oft sie gar nicht hinschauen, wie stark Ziel und Kraft streuen) – Tests spielen ganze Partien.
+  Der Bildschirm ([`solo/curling/`](../client/src/solo/curling/)) zeichnet mit der Engine der Arena: Zielen wie mit
+  einer Schleuder (zurückziehen = Kraft, seitlich = Richtung), eine gepunktete Linie zeigt den Weg, ein Ring, wo der
+  Stein von selbst liegen bleibt, und ein Band, wie weit Wischen ihn trägt – dasselbe auf einer kleinen Karte des
+  Hauses von oben (SVG, pro Bild direkt nachgeführt, ohne React). Gewischt wird durch Reiben: Der Weg des Fingers
+  pro Sekunde ergibt die Stärke. Mit Tasten: Pfeile zielen, Leertaste wirft und wischt, D wechselt die Kurve. Das
+  Eis spiegelt die Steine ohne zweiten Zeichendurchgang: Unter der halb durchsichtigen Bahn liegt in einer dunklen
+  Wanne eine auf den Kopf gestellte Kopie jedes Steins. Pinguine, Bäume, Berge und Schneehaufen sind zu wenigen
+  Zeichenaufrufen zusammengefasst (ein Netz pro Pinguin mit Farben an den Punkten, sonst `InstancedMesh`). Die Engine
+  gibt höchstens 0.05 s pro Bild weiter; das Spiel nimmt selbst bis 0.1 s, damit es auf einem langsamen Handy nicht
+  in Zeitlupe läuft. Ohne Effekte (Einstellung «Schnell», schwache Geräte) sind die Schatten gröber, das Eis
+  schlichter und es fällt weniger Schnee.
 - **Münzen** (`shared/coins.ts`): Eine Brieftasche pro Person (`CoinWallet`, Id aus dem Namen wie der Lernstand)
   zählt verdiente und ausgegebene Münzen **pro Gerät** (`earned[device]`, `spent[device]`). Beim Zusammenführen
   gilt pro Gerät der grössere Zähler, Verlauf, Gekauftes und Rekorde werden vereinigt (`mergeWallet`) – zwei Handys,

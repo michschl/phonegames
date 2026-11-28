@@ -1,0 +1,159 @@
+/* Frosch-Konzert – what lies over the 3D pond. */
+
+.frosch-shell .gs__body {
+  gap: 8px;
+}
+
+.frosch-shell .solo-hud {
+  margin: 0;
+}
+
+.frosch-lost {
+  opacity: 0.45;
+}
+
+/* The stars earned so far. */
+.frosch-stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 20px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.frosch-stars .is-on {
+  color: #ffd23f;
+  text-shadow: 0 0 10px rgba(255, 210, 63, 0.8);
+  animation: solo-pop 0.4s var(--ease-spring);
+}
+
+.frosch-stage {
+  background: #020810;
+  touch-action: manipulation;
+}
+
+/* Whose turn it is, and how far the melody is. */
+.frosch-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.frosch-status {
+  margin: 0;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(4, 16, 30, 0.72);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(17px, 5.4vw, 22px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+
+.frosch-stage.is-input .frosch-status {
+  background: #ffd23f;
+  border-color: var(--ink);
+  color: var(--ink);
+  animation: frosch-turn 0.4s var(--ease-spring);
+}
+
+.frosch-stage.is-right .frosch-status {
+  background: #9be15d;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.frosch-stage.is-wrong .frosch-status {
+  background: #ff6b84;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+@keyframes frosch-turn {
+  from {
+    transform: scale(0.7);
+  }
+}
+
+.frosch-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frosch-dots li {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(4, 16, 30, 0.5);
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+
+.frosch-dots li.is-done {
+  background: #ffe27a;
+  border-color: #ffe27a;
+  box-shadow: 0 0 8px rgba(255, 226, 122, 0.9);
+  transform: scale(1.15);
+}
+
+/* An invisible button over every frog. */
+.frosch-pads {
+  position: absolute;
+  inset: 0;
+}
+
+.frosch-pad {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.frosch-pad[aria-disabled='true'] {
+  cursor: default;
+}
+
+.frosch-pad:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
+}
+
+.frosch-stage .arena-flash {
+  top: auto;
+  bottom: 9%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  text-align: center;
+  font-size: clamp(24px, 8vw, 34px);
+  animation-duration: 1.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frosch-stage.is-input .frosch-status {
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@
 
 Jedes Spiel ist ein eigener Ordner in [`client/src/games/`](../client/src/games/) und wird in
 [`registry.ts`](../client/src/games/registry.ts) eingetragen. Aktuell sind es 18 Partyspiele für die Runde
-(«Zusammen»); «Lernen» ist ein eigener Bereich (siehe «Bereiche mit eigenen Seiten»), die 5 Spiele von «Allein
+(«Zusammen»); «Lernen» ist ein eigener Bereich (siehe «Bereiche mit eigenen Seiten»), die 7 Spiele von «Allein
 spielen» und die 8 der «Arena» haben einen eigenen, einfacheren Aufbau (siehe «Spiele für «Allein» und die Arena»).
 Katalog, Suche, «Meine Spiele», Spielgruppen, Einstellungen und der Vollbild-Spielmodus funktionieren danach
 automatisch.
@@ -204,6 +204,12 @@ das Spiel selbst ist nur eine Komponente, die eine Runde spielt.
    (`{ 1: [...], 2: [...] }`), `duration` und `Play: lazy(() => import('./mein-spiel/MeinSpiel.tsx'))`.
 3. Regeln, Punkte und Aufgaben-Erzeugung in [`solo/logic.ts`](../client/src/solo/logic.ts) und dort testen.
 4. Bild `client/public/covers/solo-<id>.webp` (360 × 220 px) – fehlt es, steht die Kachel mit dem Emoji trotzdem.
+5. Ein Spiel darf auch in 3D gezeichnet sein, wie «Polar-Curling» und «Frosch-Konzert»: Es benutzt dann
+   `useArenaScene` und die Effekte der Arena (siehe unten) und trägt in der Registry `needs3d: true` – ohne
+   3D-Grafik zeigt die Startseite einen Hinweis und startet das Spiel nicht. Seine Regeln stehen ohne three.js in
+   `solo/logic.ts` oder einer eigenen Datei ([`solo/curling.ts`](../client/src/solo/curling.ts)), damit sie sich
+   testen lassen. Was man in 3D antippt, bekommt einen unsichtbaren Knopf darüber (wie die Frösche): so ist es mit
+   Tastatur und Vorlesen erreichbar und im Browser-Test bedienbar.
 
 ### Arena (3D, ab 13)
 
