@@ -89,6 +89,7 @@ test('Aufgaben: Wissenstest erstellen, mit Lösungen ansehen, als PDF speichern'
   await expect(page.getByText('Noch 20 von 20 Unterlagen diesen Monat')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Schwierigkeit' }).getByRole('radio', { name: 'Grundlagen' }).click();
   await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await expect(page.locator('.doc-pictures')).toHaveText(/Mit Grafiken, wo es passt: Zeitstrahl, Ablauf, Kreislauf, Übersicht, Tabelle oder Diagramm\./);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Wissenstest erstellen' }).click();
 
@@ -234,8 +235,7 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
   await page.getByRole('button', { name: 'Thema speichern' }).click();
   await page.getByRole('link', { name: 'Unterlage erstellen' }).click();
   // The page says which pictures fit the chosen goals.
-  await expect(page.locator('.doc-pictures')).toContainText('Mit Bildern, wo es passt: Aufbau eines Gelenks');
-  await expect(page.locator('.doc-pictures')).toContainText('Säulendiagramm');
+  await expect(page.locator('.doc-pictures')).toContainText('Mit Bildern, wo es passt: Aufbau eines Gelenks · Aufbau des Herzens – dazu Zeitstrahl, Ablauf, Übersicht, Tabelle oder Diagramm.');
   await page.getByRole('checkbox', { name: /Gelenks/ }).uncheck();
   await expect(page.locator('.doc-pictures')).not.toContainText('Gelenks');
   await page.getByRole('checkbox', { name: /Gelenks/ }).check();
@@ -244,7 +244,7 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
 
   // The app draws the pictures: a diagram with numbers (never with the names) and a chart.
   await expect(page.locator('h1')).toHaveText('Wissenstest: Der menschliche Körper', { timeout: 15_000 });
-  await expect(page.locator('.doc-task')).toHaveCount(4);
+  await expect(page.locator('.doc-task')).toHaveCount(5);
   const joint = page.getByRole('img', { name: 'Schaubild «Aufbau eines Gelenks» mit den Nummern 1 bis 4' });
   await expect(joint).toBeVisible();
   await expect(joint.locator('svg text')).toHaveText(['1', '2', '3', '4']);
@@ -252,6 +252,11 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
   await expect(page.getByRole('img', { name: /^Säulendiagramm «Puls in einer Minute» in Schläge: Ruhe 70, Gehen 100, Rennen 160$/ })).toBeVisible();
   await expect(page.locator('.doc-task').first()).toContainText('Beschriften');
   await expect(page.locator('.doc-task').first()).toContainText('4 Punkte');
+  // A graphic the AI filled: two stations of the cycle stand behind numbers.
+  const cycle = page.getByRole('img', { name: 'Kreislauf «Der Weg des Blutes»: Herz → Nummer 1 → Körper → Nummer 2 → zurück zum Anfang' });
+  await expect(cycle).toBeVisible();
+  await expect(page.locator('.doc-task').last()).toContainText('Ergänzen');
+  await expect(page.getByText('Arterien')).toHaveCount(0);
   await expect(page.getByText('Sehne', { exact: false })).toHaveCount(1); // only in the richtig/falsch statement
   await expectAccessible(page);
   await page.getByRole('radiogroup', { name: 'Ansicht' }).getByRole('radio', { name: 'Mit Lösungen' }).click();
@@ -269,20 +274,20 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
 
   // Solve in the app: one field per number; each part counts for itself.
   await page.getByRole('link', { name: 'In der App lösen' }).click();
-  await expect(page.getByText('4 Aufgaben · 7 Punkte · etwa 15 Minuten')).toBeVisible();
+  await expect(page.getByText('5 Aufgaben · 9 Punkte · etwa 15 Minuten')).toBeVisible();
   await page.getByRole('button', { name: 'Los geht’s' }).click();
-  await expect(page.locator('h1')).toHaveText('Aufgabe 1 von 4');
+  await expect(page.locator('h1')).toHaveText('Aufgabe 1 von 5');
   await expect(page.getByRole('img', { name: /Aufbau eines Gelenks/ })).toBeVisible();
-  await page.getByLabel('Name von Teil 1').fill('sehne');
-  await page.getByLabel('Name von Teil 2').fill('Muskle');
-  await page.getByLabel('Name von Teil 3').fill('Knorpel');
-  await page.getByLabel('Name von Teil 4').fill('Knochen');
+  await page.getByLabel('Antwort zu Nummer 1').fill('sehne');
+  await page.getByLabel('Antwort zu Nummer 2').fill('Muskle');
+  await page.getByLabel('Antwort zu Nummer 3').fill('Knorpel');
+  await page.getByLabel('Antwort zu Nummer 4').fill('Knochen');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Weiter' }).click();
   // Leaving keeps every field.
   await page.reload();
   await page.getByRole('button', { name: 'Aufgabe 1, beantwortet' }).click();
-  await expect(page.getByLabel('Name von Teil 3')).toHaveValue('Knorpel');
+  await expect(page.getByLabel('Antwort zu Nummer 3')).toHaveValue('Knorpel');
   await page.getByRole('button', { name: 'Weiter' }).click();
   await page.getByLabel('Deine Antwort').fill('Kapsel');
   await page.getByRole('button', { name: 'Weiter' }).click();
@@ -290,6 +295,11 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
   await page.getByLabel('Deine Antwort').fill('160');
   await page.getByRole('button', { name: 'Weiter' }).click();
   await page.getByRole('radio', { name: 'richtig' }).click();
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('img', { name: /Kreislauf «Der Weg des Blutes»/ })).toBeVisible();
+  await page.getByLabel('Antwort zu Nummer 1').fill('Arterien');
+  await page.getByLabel('Antwort zu Nummer 2').fill('venen');
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Abgeben' }).click();
 
   // Three of four parts are right: partly right, with a mark for every part.
@@ -300,8 +310,9 @@ test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild'
   await expect(labelled.locator('.solve-check__labels li.is-right')).toHaveCount(3);
   await expect(labelled.locator('.solve-check__labels li.is-wrong')).toContainText('Knochen');
   await expect(labelled).toContainText('4 Band: Bänder verbinden Knochen mit Knochen.');
-  await expect(page.locator('.solve-check.is-right')).toHaveCount(3);
+  await expect(page.locator('.solve-check.is-right')).toHaveCount(4);
+  await expect(page.locator('.solve-check').last()).toContainText('Lösung: 1 Arterien · 2 Venen');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Ergebnis speichern' }).click();
-  await expect(page.getByText('6 von 7 Punkten')).toBeVisible();
+  await expect(page.getByText('8 von 9 Punkten')).toBeVisible();
 });

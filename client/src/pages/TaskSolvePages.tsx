@@ -10,7 +10,7 @@ import { Avatar, Button, ConfirmSheet } from '../components/ui.tsx';
 import { CoinGain } from '../components/Coins.tsx';
 import { sound } from '../lib/audio.ts';
 import { haptic } from '../lib/device.ts';
-import { grade, KIND_INFO, totalPoints, TYPE_LABEL, usesGrid } from '../lib/taskDocs.ts';
+import { grade, KIND_INFO, totalPoints, typeLabel, usesGrid } from '../lib/taskDocs.ts';
 import { attemptPoints, attemptSummary, autoScore, formatGrade, formatPoints, goalStatus, GOAL_LEVEL, labelChecks, labelLines } from '../lib/taskResults.ts';
 import { createId } from '../lib/util.ts';
 import { useAuth } from '../store/auth.ts';
@@ -123,8 +123,8 @@ function TaskAnswer({
               className="text-import solve-input"
               value={line}
               onChange={(e) => onChange(lines.map((old, j) => (j === i ? e.target.value.replace(/\n/g, ' ') : old)).join('\n'))}
-              placeholder={`Teil ${i + 1}`}
-              aria-label={`Name von Teil ${i + 1}`}
+              placeholder={`Nummer ${i + 1}`}
+              aria-label={`Antwort zu Nummer ${i + 1}`}
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
@@ -340,7 +340,7 @@ export function SolvePage() {
                   <span className="doc-task__num" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <span className="doc-task__type">{TYPE_LABEL[task.type]}</span>
+                  <span className="doc-task__type">{typeLabel(task)}</span>
                   <span className="doc-task__points">
                     {auto === null
                       ? `${session.own[task.id] === undefined ? '?' : formatPoints(session.own[task.id]!)} / ${formatPoints(task.points)}`
@@ -357,7 +357,7 @@ export function SolvePage() {
                           {label.number}
                         </span>
                         <span>
-                          <span className="sr-only">Teil {label.number}: </span>
+                          <span className="sr-only">Nummer {label.number}: </span>
                           {label.given || '–'}
                           <span className="solve-check__mark">{label.right ? ' ✓' : ' ✗'}</span>
                           <span className="sr-only">{label.right ? ' richtig' : ' falsch'}</span>
@@ -375,7 +375,7 @@ export function SolvePage() {
                 <div className="doc-task__solution">
                   <p>
                     <strong>Lösung:</strong>
-                    {task.type === 'label' ? '' : ` ${task.answer}`}
+                    {task.type === 'label' && task.figure?.kind === 'diagram' ? '' : ` ${task.answer}`}
                   </p>
                   {task.solution && task.solution !== task.answer && <p className="doc-task__explain">{task.solution}</p>}
                 </div>
@@ -426,7 +426,7 @@ export function SolvePage() {
       </div>
       <article className="solve-task" aria-labelledby="solve-prompt">
         <div className="doc-task__head">
-          <span className="doc-task__type">{TYPE_LABEL[task.type]}</span>
+          <span className="doc-task__type">{typeLabel(task)}</span>
           <span className="doc-task__points">
             {formatPoints(task.points)} {task.points === 1 ? 'Punkt' : 'Punkte'}
           </span>

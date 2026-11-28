@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DIAGRAMS } from './diagrams.ts';
-import { diagramsFor, figureAlt, figureFacts, figureSize, figureSvg, getDiagram, graphicsFor, markedParts, niceStep, picturesFor, toFigure, type TaskFigure } from './figures.ts';
+import { diagramsFor, figureAlt, figureBlanks, figureFacts, figureSize, figureSvg, GENERAL_GRAPHICS, getDiagram, graphicsFor, markedParts, niceStep, picturesFor, toFigure, wrapText, type TaskFigure, type TextFigure } from './figures.ts';
 
-const flat = (patch: Record<string, unknown>) => ({ kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [], ...patch });
+const flat = (patch: Record<string, unknown>) => ({ kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [], rows: [], ...patch });
 
 /** Roughly: every tag that opens also closes, nothing is left unescaped. */
 function wellFormed(svg: string): boolean {
@@ -13,9 +13,11 @@ function wellFormed(svg: string): boolean {
 
 describe('the library of diagrams', () => {
   it('has diagrams of the human body, each with parts that can be told apart', () => {
-    expect(DIAGRAMS.map((d) => d.id)).toEqual(['gelenk', 'arm', 'skelett', 'zahn', 'auge', 'ohr', 'herz', 'atmung', 'verdauung']);
+    expect(DIAGRAMS.map((d) => d.id)).toEqual(expect.arrayContaining(['gelenk', 'arm', 'skelett', 'zahn', 'auge', 'ohr', 'herz', 'atmung', 'verdauung']));
+    expect(new Set(DIAGRAMS.map((d) => d.id)).size).toBe(DIAGRAMS.length);
     for (const diagram of DIAGRAMS) {
-      expect(diagram.parts.length, diagram.id).toBeGreaterThanOrEqual(6);
+      expect(diagram.parts.length, diagram.id).toBeGreaterThanOrEqual(4);
+      expect(diagram.width, diagram.id).toBeLessThanOrEqual(640);
       expect(new Set(diagram.parts.map((p) => p.id)).size, diagram.id).toBe(diagram.parts.length);
       expect(new Set(diagram.parts.map((p) => p.name.toLowerCase())).size, diagram.id).toBe(diagram.parts.length);
       for (const part of diagram.parts) {
@@ -74,6 +76,8 @@ describe('which pictures fit a topic', () => {
   });
 
   it('keeps pictures away from topics that only sound alike', () => {
+    const BODY = ['gelenk', 'arm', 'skelett', 'zahn', 'auge', 'ohr', 'herz', 'atmung', 'verdauung'];
+    // The diagrams of the body never fit these topics.
     for (const topic of [
       'Die Römer in der Schweiz',
       'Französisch: Unité 5',
@@ -85,6 +89,24 @@ describe('which pictures fit a topic', () => {
       'Photosynthese: Pflanzen brauchen Licht, Wasser, Nährstoffe und geben Sauerstoff ab',
       'Venedig und der Handel, ein herzlicher Empfang',
       'Rohre bohren in Darmstadt, Magenta als Farbe',
+    ]) {
+      expect(diagramsFor(topic).map((d) => d.id).filter((id) => BODY.includes(id)), topic).toEqual([]);
+    }
+    // And no diagram at all fits these – whatever the library holds.
+    for (const topic of [
+      'Die Römer in der Schweiz: Augusta Raurica, Strassen und Thermen',
+      'Französisch: Unité 5, les verbes être et avoir',
+      'Deutsch: Zuhören und Hörverstehen, einen Film ansehen, Wortarten bestimmen',
+      'Die Herzöge von Zähringen gründen Städte wie Bern und Freiburg',
+      'Mathematik: schriftliche Multiplikation und Division',
+      'Tabellenkalkulation: Zellen formatieren und Summen bilden',
+      'Hamburg und Burgdorf, eine Reise durch Europa im Mittelalter',
+      'Musik: Notenwerte, Takt und Rhythmus',
+      'Die Erdbeere und andere Früchte im Garten; eine Blütezeit der Kunst',
+      'Sport: Schwimmen mit Flossen, Fussball an der Seitenlinie',
+      'Der elektrische Strom kostet Geld: Strom sparen im Haushalt',
+      'Deutsch: Kalendergeschichten von Johann Peter Hebel',
+      'Märchen: Hänsel und Gretel verirren sich im Wald',
     ]) {
       expect(diagramsFor(topic).map((d) => d.id), topic).toEqual([]);
     }
@@ -100,11 +122,31 @@ describe('which pictures fit a topic', () => {
     }
   });
 
-  it('finds graphics from numbers for mathematics and data', () => {
+  it('finds the diagrams of other subjects: nature, earth, technology, maps', () => {
+    const first = (topic: string) => diagramsFor(topic)[0]?.id;
+    expect(first('Die Kantone der Schweiz und ihre Hauptorte')).toBe('schweiz');
+    expect(first('Die Schweiz und ihre Nachbarländer')).toBe('nachbarn');
+    expect(first('Geografie: Länder Europas und ihre Hauptstädte')).toBe('europa');
+    expect(first('Kontinente und Ozeane der Erde')).toBe('welt');
+    expect(first('Der Wasserkreislauf: Verdunsten, Wolken, Regen')).toBe('wasserkreislauf');
+    expect(first('Vulkane und Erdbeben')).toBe('vulkan');
+    expect(first('Unser Sonnensystem: Sonne und Planeten')).toBe('sonnensystem');
+    expect(first('Aufbau einer Blütenpflanze')).toBe('pflanze');
+    expect(first('Von der Blüte zur Frucht: Bestäubung')).toBe('bluete');
+    expect(first('Insekten: Körperbau und Entwicklung')).toBe('insekt');
+    expect(first('Die Pflanzenzelle unter dem Mikroskop')).toBe('zelle');
+    expect(first('Der einfache Stromkreis')).toBe('stromkreis');
+    expect(first('Leben auf der Burg im Mittelalter')).toBe('burg');
+    expect(first('Verkehr: Mein Velo ist verkehrssicher')).toBe('velo');
+    expect(first('Lebensraum Wald: die Stockwerke des Waldes')).toBe('wald');
+    expect(first('Physik: Der Hebel und das Hebelgesetz')).toBe('hebel');
+    expect(first('Fische in unseren Seen')).toBe('fisch');
+    expect(first('Schalenbau der Erde und Plattentektonik')).toBe('erdaufbau');
+  });
+
+  it('finds the graphics of mathematics', () => {
     expect(graphicsFor('Brüche erweitern und kürzen')).toEqual(['fraction']);
     expect(graphicsFor('Bruchrechnen: Zähler und Nenner')).toEqual(['fraction']);
-    expect(graphicsFor('Daten und Diagramme lesen')).toEqual(['bar', 'line', 'pie']);
-    expect(graphicsFor('Prozentrechnen')).toEqual(['pie']);
     expect(graphicsFor('Die Uhr: Zeit ablesen')).toEqual(['clock']);
     expect(graphicsFor('Uhrzeiten und Zeitspannen')).toEqual(['clock']);
     expect(graphicsFor('Fläche und Umfang von Rechtecken')).toEqual(['shape']);
@@ -122,9 +164,14 @@ describe('which pictures fit a topic', () => {
         { id: 'b', text: 'Du kannst den Wasserkreislauf erklären.', content: 'Verdunsten, Wolken, Regen.' },
       ],
     };
-    expect(picturesFor(topic, []).diagrams.map((d) => d.id)).toEqual(['auge']);
+    expect(picturesFor(topic, []).diagrams.map((d) => d.id)).toEqual(['auge', 'wasserkreislauf']);
     expect(picturesFor(topic, ['a']).diagrams.map((d) => d.id)).toEqual(['auge']);
-    expect(picturesFor(topic, ['b'])).toEqual({ diagrams: [], graphics: [] });
+    expect(picturesFor(topic, ['b']).diagrams.map((d) => d.id)).toEqual(['wasserkreislauf']);
+    // Timeline, process, cycle, overview, table and charts are there for every topic.
+    expect(picturesFor({ ...topic, goals: [{ id: 'c', text: 'Du kannst die Wortarten bestimmen.', content: 'Nomen, Verb, Adjektiv.' }] }, [])).toEqual({ diagrams: [], graphics: GENERAL_GRAPHICS, special: [] });
+    expect(GENERAL_GRAPHICS).toEqual(['timeline', 'chain', 'cycle', 'tree', 'table', 'bar', 'line', 'pie']);
+    const maths = { title: 'Bruchrechnen', subject: 'Mathematik', goals: [{ id: 'a', text: 'Du kannst Brüche am Zahlenstrahl zeigen.', content: '' }] };
+    expect(picturesFor(maths, [])).toMatchObject({ special: ['numberline', 'fraction'], graphics: [...GENERAL_GRAPHICS, 'numberline', 'fraction'] });
   });
 });
 
@@ -168,6 +215,38 @@ describe('what the AI describes is checked', () => {
     expect(toFigure(flat({ kind: 'shape', name: 'circle', values: [0] }))).toBeNull();
     expect(toFigure(flat({ kind: 'shape', name: 'rectangle', values: [100, 1] }))).toBeNull();
     expect(toFigure(flat({ kind: 'shape', name: 'stern', values: [1, 1] }))).toBeNull();
+  });
+
+  it('takes graphics made of texts: timeline, process, cycle, overview, table', () => {
+    // A timeline is ordered by its years; what is asked for is numbered the way it is read.
+    const timeline = toFigure(
+      flat({ kind: 'timeline', title: 'Die Römer', labels: ['Caesar wird ermordet', 'Gründung Roms', 'Beginn der Republik', 'Ende Westroms'], values: [-44, -753, -509, 476], marks: ['Ende Westroms', 'beginn der republik', 'Erfunden'] }),
+    ) as TextFigure;
+    expect(timeline).toEqual({ kind: 'timeline', title: 'Die Römer', items: ['Gründung Roms', 'Beginn der Republik', 'Caesar wird ermordet', 'Ende Westroms'], values: [-753, -509, -44, 476], unit: '', columns: 0, hidden: [1, 3] });
+    expect(figureBlanks(timeline)).toEqual([
+      { number: 1, name: 'Beginn der Republik', accepted: [], info: '' },
+      { number: 2, name: 'Ende Westroms', accepted: [], info: '' },
+    ]);
+    expect(toFigure(flat({ kind: 'timeline', labels: ['a', 'b', 'c'], values: [1, 2] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'chain', title: 'Nahrungskette', labels: ['Gras', 'Hase', 'Fuchs'], marks: ['Hase'] }))).toMatchObject({ kind: 'chain', items: ['Gras', 'Hase', 'Fuchs'], hidden: [1] });
+    expect(toFigure(flat({ kind: 'chain', labels: ['Gras', 'Hase'] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'chain', labels: ['Gras', 'Hase', 'gras'] }))).toBeNull();
+    // Hiding everything leaves nothing to hold on to.
+    expect(toFigure(flat({ kind: 'cycle', labels: ['Ei', 'Raupe', 'Puppe'], marks: ['Ei', 'Raupe', 'Puppe'] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'cycle', labels: ['Ei', 'Raupe', 'Puppe', 'Falter', 'a', 'b', 'c'] }))).toMatchObject({ items: ['Ei', 'Raupe', 'Puppe', 'Falter', 'a', 'b'] });
+    // An overview needs its term; all that belongs to it may be asked for.
+    expect(toFigure(flat({ kind: 'tree', title: 'Wirbeltiere', labels: ['Fische', 'Vögel'], marks: ['Fische', 'Vögel'] }))).toMatchObject({ kind: 'tree', title: 'Wirbeltiere', hidden: [0, 1] });
+    expect(toFigure(flat({ kind: 'tree', labels: ['Fische', 'Vögel'] }))).toBeNull();
+    // A table: rows as texts with « | »; a header is never hidden; short rows are filled up.
+    const table = toFigure(flat({ kind: 'table', title: 'être', labels: ['Person', 'Form'], rows: ['je | suis', 'tu | es', 'il'], marks: ['Form', 'es'] })) as TextFigure;
+    expect(table).toMatchObject({ kind: 'table', columns: 2, items: ['Person', 'Form', 'je', 'suis', 'tu', 'es', 'il', ''], hidden: [5] });
+    // A row in which everything is hidden is a row of loose examples: it is shown instead.
+    expect(toFigure(flat({ kind: 'table', labels: ['Leiter', 'Nichtleiter'], rows: ['Kupfer | Gummi', 'Eisen | Glas'], marks: ['Kupfer', 'Gummi', 'Glas'] }))).toMatchObject({ hidden: [5] });
+    expect(toFigure(flat({ kind: 'table', labels: ['Nur eine'], rows: ['a'] }))).toBeNull();
+    expect(toFigure(flat({ kind: 'table', labels: ['A', 'B'], rows: [] }))).toBeNull();
+    // Stored figures come back unchanged; indices that point nowhere are dropped.
+    for (const figure of [timeline, table]) expect(toFigure(figure)).toEqual(figure);
+    expect(toFigure({ ...table, hidden: [0, 5, 99] })).toMatchObject({ hidden: [5] });
   });
 
   it('reads back what it stored', () => {
@@ -226,6 +305,37 @@ describe('drawing', () => {
     expect(pie).not.toMatch(/>[^<]*\d[^<]*<\/text>/);
     expect(figureAlt(figures[2]!)).toBe('Kreisdiagramm «Schulweg»: zu Fuss (etwa 50 % des Kreises), Velo (etwa 25 % des Kreises), Bus (etwa 25 % des Kreises)');
     expect(figureFacts(figures[2]!)).toContain('«Velo» = 6 Kinder');
+  });
+
+  it('draws graphics made of texts and keeps what is asked for out of the picture', () => {
+    const texts: TextFigure[] = [
+      toFigure(flat({ kind: 'timeline', title: 'Die Römer', labels: ['Gründung Roms', 'Beginn der Republik', 'Ende Westroms'], values: [-753, -509, 476], marks: ['Beginn der Republik'] })),
+      toFigure(flat({ kind: 'chain', title: 'Nahrungskette', labels: ['Gras', 'Hase', 'Fuchs'], marks: ['Hase'] })),
+      toFigure(flat({ kind: 'chain', labels: ['Vorschlag von Bundesrat oder Parlament', 'Beratung in beiden Räten', 'Schlussabstimmung & Referendum'], marks: ['Beratung in beiden Räten'] })),
+      toFigure(flat({ kind: 'cycle', labels: ['Ei', 'Raupe', 'Puppe', 'Schmetterling'], marks: ['Puppe'] })),
+      toFigure(flat({ kind: 'tree', title: 'Wirbeltiere', labels: ['Fische', 'Amphibien', 'Vögel'], marks: ['Amphibien'] })),
+      toFigure(flat({ kind: 'table', labels: ['Person', 'Form'], rows: ['je | suis', 'tu | es'], marks: ['es'] })),
+    ] as TextFigure[];
+    for (const figure of texts) {
+      const svg = figureSvg(figure);
+      const hidden = figure.items[figure.hidden[0]!]!;
+      expect(wellFormed(svg), figure.kind).toBe(true);
+      expect(svg, figure.kind).not.toContain('NaN');
+      expect(svg, figure.kind).not.toContain(`>${hidden}<`);
+      expect(svg, figure.kind).toContain('font-weight="700" fill="#2b2540">1</text>');
+      expect(figureAlt(figure), figure.kind).not.toContain(hidden);
+      expect(figureAlt(figure), figure.kind).toContain('Nummer 1');
+      expect(figureFacts(figure), figure.kind).toContain(`Nummer 1 = ${hidden}`);
+    }
+    expect(figureSvg(texts[0]!)).toContain('>753 v. Chr.<');
+    expect(figureAlt(texts[0]!)).toBe('Zeitstrahl «Die Römer»: 753 v. Chr. Gründung Roms; 509 v. Chr. Nummer 1; 476 Ende Westroms');
+    expect(figureSvg(texts[2]!)).toContain('Schlussabstimmung &amp; Referendum');
+    expect(figureAlt(texts[3]!)).toBe('Kreislauf: Ei → Raupe → Nummer 1 → Schmetterling → zurück zum Anfang');
+    expect(figureAlt(texts[5]!)).toBe('Tabelle mit den Spalten Person | Form: je | suis; tu | Nummer 1');
+    // Long texts are broken into lines; what does not fit ends with «…».
+    expect(wrapText('Beratung im Nationalrat und im Ständerat', 20, 2)).toEqual(['Beratung im', 'Nationalrat und im…']);
+    expect(wrapText('Donaudampfschifffahrtsgesellschaft', 12, 1)).toEqual(['Donaudampfsc…']);
+    expect(wrapText('Kurz', 12, 2)).toEqual(['Kurz']);
   });
 
   it('chooses round steps for axes', () => {

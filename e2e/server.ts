@@ -75,7 +75,7 @@ const DOC = {
   ],
 };
 
-const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [] };
+const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [], rows: [] };
 
 /**
  * A document with pictures: the AI is offered diagrams and graphics that fit the topic and only says
@@ -89,6 +89,8 @@ const DOC_PICTURES = {
     { type: 'short', goal: 1, prompt: 'Wie heisst das Teil mit der Nummer 1?', options: [], answer: 'Gelenkkapsel', accepted: [], solution: 'Die Gelenkkapsel umschliesst das Gelenk.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'diagram', name: 'gelenk', marks: ['gelenkkapsel'] } },
     { type: 'short', goal: 2, prompt: 'Wie hoch ist der Puls beim Rennen?', options: [], answer: '160', accepted: ['160 Schläge'], solution: 'Die Säule «Rennen» reicht bis 160.', points: 1, lines: 1, figure: { ...NO_FIGURE, kind: 'bar', title: 'Puls in einer Minute', unit: 'Schläge', labels: ['Ruhe', 'Gehen', 'Rennen'], values: [70, 100, 160] } },
     { type: 'truefalse', goal: 1, prompt: 'Sehnen verbinden Muskeln mit Knochen.', options: [], answer: 'richtig', accepted: [], solution: 'Sehnen übertragen die Kraft des Muskels auf den Knochen.', points: 1, lines: 0, figure: NO_FIGURE },
+    // A graphic the AI fills itself – possible for every topic.
+    { type: 'label', goal: 2, prompt: 'Schreibe die fehlenden Wörter hin.', options: [], answer: '', accepted: [], solution: 'Das Herz pumpt das Blut durch die Arterien in den Körper; durch die Venen fliesst es zurück.', points: 2, lines: 2, figure: { ...NO_FIGURE, kind: 'cycle', title: 'Der Weg des Blutes', labels: ['Herz', 'Arterien', 'Körper', 'Venen'], marks: ['Arterien', 'Venen'] } },
   ],
 };
 
@@ -121,7 +123,8 @@ const ai = http.createServer((req, res) => {
     const answer = system.includes('prüfst Prüfungsaufgaben')
       ? DOC_CHECK
       : system.includes('Unterlagen zur Prüfungsvorbereitung')
-        ? system.includes('Bilder und Grafiken')
+        ? // Every topic is offered graphics; the body topic also gets the diagram of the joint.
+          system.includes('«Aufbau eines Gelenks»')
           ? DOC_PICTURES
           : DOC
         : system.includes('LERNKARTEN ZU LERNZIELEN')

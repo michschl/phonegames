@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { DocTask } from '../../../shared/types.ts';
-import { TYPE_LABEL } from '../lib/taskDocs.ts';
+import { typeLabel } from '../lib/taskDocs.ts';
 import { TaskFigure } from './TaskFigure.tsx';
 
 /** One task of a document as on paper – with the sample solution when `solution` is on. */
@@ -11,7 +11,7 @@ export function DocTaskView({ task, index, solution }: { task: DocTask; index: n
         <span className="doc-task__num" aria-hidden="true">
           {index + 1}
         </span>
-        <span className="doc-task__type">{TYPE_LABEL[task.type]}</span>
+        <span className="doc-task__type">{typeLabel(task)}</span>
         <span className="doc-task__points">
           {task.points} {task.points === 1 ? 'Punkt' : 'Punkte'}
         </span>
@@ -46,9 +46,10 @@ export function DocTaskView({ task, index, solution }: { task: DocTask; index: n
       {solution && (
         <div className="doc-task__solution">
           {task.type === 'label' ? (
-            // The solution names every part – the short answer would only repeat it.
+            // The solution of a diagram names every part – the short answer would only repeat it.
             <p>
               <strong>Lösung:</strong>
+              {task.figure?.kind === 'diagram' ? '' : ` ${task.answer}`}
             </p>
           ) : (
             <p>

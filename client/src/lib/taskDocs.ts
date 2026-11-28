@@ -19,6 +19,11 @@ export const TYPE_LABEL: Record<DocTask['type'], string> = {
   label: 'Beschriften',
 };
 
+/** «Beschriften» for a diagram of the library; «Ergänzen» for a timeline, a table … with hidden texts. */
+export function typeLabel(task: Pick<DocTask, 'type' | 'figure'>): string {
+  return task.type === 'label' && task.figure && task.figure.kind !== 'diagram' ? 'Ergänzen' : TYPE_LABEL[task.type];
+}
+
 export function totalPoints(doc: Pick<TaskDocument, 'tasks'>): number {
   return doc.tasks.reduce((sum, task) => sum + task.points, 0);
 }

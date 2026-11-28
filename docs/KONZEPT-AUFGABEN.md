@@ -26,26 +26,44 @@ im Tab «Lernen» (oben «Karten | Aufgaben»; der Tab öffnet den zuletzt benut
 
 ## Bilder und Grafiken
 
-Wo ein Bild beim Lernen hilft, bekommt die Aufgabe eines – etwa ein Gelenk, an dem Sehne, Knorpel und Bänder zu
-benennen sind, oder ein Säulendiagramm zum Ablesen.
+Wo ein Bild beim Lernen hilft, bekommt die Aufgabe eines – in jedem Fach: ein Gelenk, an dem Sehne, Knorpel und
+Bänder zu benennen sind, die Karte der Kantone, ein Zeitstrahl zu den Römern, die Konjugationstabelle von «être»
+mit Lücken, ein Säulendiagramm zum Ablesen.
 
 - **Die KI zeichnet nicht.** Ein Versuch zeigte: Von der KI gezeichnete Schaubilder sind fachlich falsch (Teile am
-  falschen Ort). Darum zeichnet die App selbst, und die KI wählt nur aus, welches Bild zu einer Aufgabe gehört und
-  welche Teile oder Zahlen es zeigt.
+  falschen Ort). Darum zeichnet die App selbst. Die KI wählt nur aus, welches Bild zu einer Aufgabe gehört, und
+  liefert Teile, Texte oder Zahlen dazu.
 - **Schaubilder** kommen aus einer Sammlung von Hand gezeichneter und geprüfter Bilder. Jedes Teil hat dort seinen
-  Namen, weitere gültige Schreibweisen und eine kurze Erklärung. Im Bild stehen nur Nummern, nie Namen. Zurzeit zum
-  menschlichen Körper: Gelenk, Arm (Muskeln, Sehnen, Knochen), Skelett, Zahn, Auge, Ohr, Herz, Atmung, Verdauung.
-- **Grafiken aus Zahlen** rechnet die App aus den Angaben der KI: Säulen-, Linien- und Kreisdiagramm, Zahlenstrahl
-  mit Marken A, B, C, Bruchbild (Kreis oder Balken), Uhr mit Zeigern, Rechteck/Dreieck/Kreis mit Massen.
-- **Angeboten wird nur, was passt:** Der Server sucht in Titel, Fach und den gewählten Lernzielen nach Stichworten
-  («Gelenk», «Sehne», «Bruch», «Diagramm» …) und bietet der KI nur diese Bilder an. Zu «Die Römer» gibt es keines.
-- **Neue Aufgabenart «Beschriften»:** Im Schaubild stehen Nummern; in der App tippt man pro Nummer den Namen, auf
-  Papier stehen nummerierte Linien. Lösung und Erklärung jedes Teils kommen aus der Sammlung, nicht von der KI.
-  Andere Aufgabenarten können ebenfalls ein Bild haben («Wie heisst das Teil mit der Nummer 1?», «Welcher Bruch
-  ist gefärbt?»).
+  Namen, weitere gültige Schreibweisen und eine kurze Erklärung. Im Bild stehen nur Nummern, nie Namen.
+  - Menschlicher Körper: Gelenk, Arm (Muskeln, Sehnen, Knochen), Skelett, Zahn, Auge, Ohr, Herz, Atmung, Verdauung
+  - Pflanzen und Tiere: Blütenpflanze, Blüte, Insekt, Pflanzenzelle, Fisch
+  - Erde und Weltall: Wasserkreislauf, Vulkan, Schalenbau der Erde, Sonnensystem
+  - Technik, Geschichte, Wald: Stromkreis, Burg, Velo, Stockwerke des Waldes
+- **Karten** entstehen aus Geodaten, nicht von Hand: Kantone der Schweiz, die Schweiz und ihre Nachbarländer,
+  Länder Europas, Kontinente und Ozeane. Grundlage sind frei nutzbare Daten (Natural Earth, gemeinfrei; die Kantone
+  aus dem Paket «datamaps», MIT-Lizenz – siehe `shared/diagrams/KARTEN-LIZENZEN.md`). Die Krim ist – anders als in
+  den Daten – nach Völkerrecht der Ukraine zugeordnet.
+- **Grafiken für jedes Thema** füllt die KI mit dem Stoff, die App zeichnet sie: Zeitstrahl, Ablauf oder Kette,
+  Kreislauf, Übersicht (ein Oberbegriff und was dazugehört), Tabelle. Einzelne Einträge können hinter Nummern
+  versteckt sein – zum Ergänzen.
+- **Diagramme und Grafiken aus Zahlen** rechnet die App aus den Angaben der KI: Säulen-, Linien- und Kreisdiagramm
+  für jedes Thema; Zahlenstrahl mit Marken A, B, C, Bruchbild (Kreis oder Balken), Uhr mit Zeigern,
+  Rechteck/Dreieck/Kreis mit Massen dort, wo das Thema danach verlangt.
+- **Schaubilder und Karten nur, wo sie passen:** Der Server sucht in Titel, Fach und den gewählten Lernzielen nach
+  Stichworten («Gelenk», «Kanton», «Wasserkreislauf», «Bruch» …) und bietet der KI nur diese an. Die Stichworte sind
+  eng gewählt: «Wasserkreislauf» bringt nicht das Herz, «Hamburg» nicht die Burg, «Zuhören» nicht das Ohr. Die Seite
+  «Unterlage erstellen» zeigt, was zum Thema passt.
+- **Aufgabenarten «Beschriften» und «Ergänzen»:** Im Bild stehen Nummern; in der App tippt man pro Nummer die
+  Antwort, auf Papier stehen nummerierte Linien. Jede Nummer zählt einzeln. Bei Schaubildern und Karten kommen Lösung
+  und Erklärung aus der Sammlung, nicht von der KI. Die Aufgabenstellung schreibt immer die App («Beschrifte die
+  Kantone 1 bis 5.»), damit sie zum Bild passt. In einer Übersicht spielt die Reihenfolge der Antworten keine Rolle.
+  Andere Aufgabenarten können ebenfalls ein Bild haben («Wie heisst das Teil mit der Nummer 1?», «Was geschah
+  zuerst?», «Welcher Bruch ist gefärbt?»).
 - **Kontrolle:** Der Server verwirft Aufgaben, deren Bild sich nicht zeichnen lässt (unbekanntes Schaubild,
-  unmögliche Zahlen), die von einem Bild reden, das sie nicht haben, oder die zu einer Nummer den Namen eines anderen
-  Teils nennen. Die zweite Kontrolle der KI erfährt, was das Bild zeigt.
+  unmögliche Zahlen), die von einem Bild reden, das sie nicht haben, oder die zu einer Nummer etwas anderes nennen,
+  als dort steht. Die zweite Kontrolle der KI erfährt, was das Bild zeigt. Zweifelt sie an einer Grafik zum
+  Ergänzen, die die KI selbst gefüllt hat – falsche Reihenfolge, Verstecktes nicht eindeutig bestimmbar –, fällt die
+  Aufgabe weg.
 
 ## Etappen
 
@@ -55,13 +73,17 @@ benennen sind, oder ein Säulendiagramm zum Ablesen.
 | 2 | Unterlagen (Wissenstest, Übungsaufgaben, Probeprüfung) mit Musterlösungen, Vorschau, PDF, 20 pro Monat |
 | 3 | In der App lösen mit Notizblatt, Ergebnisse vom Papier, Stand pro Lernziel, «Gezielt üben», Lernkarten aus dem Thema, Prüfung in «Heute dran» |
 | 4 | Bilder und Grafiken: Schaubilder zum Beschriften (menschlicher Körper), Diagramme, Zahlenstrahl, Bruchbild, Uhr und Figuren – in der Vorschau, beim Lösen und im PDF |
+| 5 | Bilder für alle Fächer: Schaubilder zu Natur, Erde, Technik und Geschichte, Karten aus Geodaten, dazu Zeitstrahl, Ablauf, Kreislauf, Übersicht und Tabelle, die die KI mit dem Stoff füllt («Ergänzen») |
 
 ## Grenzen
 
 - Die KI kann sich irren. Darum gibt es eine zweite Kontrolle, sichtbare «Bitte prüfen»-Hinweise und den Hinweis
   auf jeder Unterlage. Unterlagen ersetzen die Lehrperson nicht.
-- Bilder gibt es nur aus der Sammlung der App: Schaubilder bisher zum menschlichen Körper, dazu die Grafiken aus
-  Zahlen. Für andere Themen (Pflanzen, Landkarten, Geometrie mit Konstruktionen, Fotos) gibt es keine Bilder – dort
-  fragt die KI weiterhin nur in Worten. Neue Schaubilder werden von Hand gezeichnet und geprüft.
+- Gezeichnete Schaubilder und Karten gibt es nur aus der Sammlung der App; neue werden von Hand gezeichnet und
+  geprüft. Zu Themen ohne passendes Schaubild (ein bestimmtes Tier, eine Maschine, eine Epoche) bleiben Zeitstrahl,
+  Ablauf, Kreislauf, Übersicht, Tabelle und Diagramme. Fotos und Geometrie mit Konstruktionen gibt es nicht.
+- Was die KI in ihre Grafiken schreibt, kann falsch sein wie jeder andere Aufgabentext – darum die zweite Kontrolle.
 - Eine Aufgabe zeigt höchstens ein Bild.
+- Die Karte der Kantone ist für den Handy-Bildschirm vereinfacht; die Nummern kleiner Kantone stehen am Rand und
+  zeigen mit einer Linie auf den Kanton.
 - Fotos werden nur zur Auswertung an die KI (Infomaniak, Schweiz) geschickt und nicht gespeichert.

@@ -1,5 +1,5 @@
 import type { DocAttempt, DocTask, LearnCard, LearnTopic, TaskDocument } from '../../../shared/types.ts';
-import { markedParts } from '../../../shared/figures.ts';
+import { blanksUnordered, figureBlanks, toFigure } from '../../../shared/figures.ts';
 import { checkTypedAnswer } from './learn.ts';
 import { grade, totalPoints } from './taskDocs.ts';
 
@@ -49,18 +49,31 @@ export function labelLines(answer: string | undefined, count: number): string[] 
 }
 
 /**
- * The numbered parts of a «Beschriften» task, each with the typed name and whether it counts – as kindly
- * as everywhere (case, a small typo, another usual name of the part). Empty for other tasks.
+ * What stands behind the numbers of a «Beschriften» or «Ergänzen» task – the parts of a diagram, the hidden
+ * texts of a graphic –, each with the typed answer and whether it counts: as kindly as everywhere (case, a
+ * small typo, another usual name). Empty for other tasks.
  */
 export function labelChecks(task: DocTask, answer: string | undefined): LabelCheck[] {
-  if (task.type !== 'label' || task.figure?.kind !== 'diagram') return [];
-  const parts = markedParts(task.figure);
-  const lines = labelLines(answer, parts.length);
-  return parts.map(({ number, part }, i) => {
-    const given = lines[i]!.trim();
-    const card: LearnCard = { id: `${task.id}-${number}`, kind: 'qa', prompt: '', answer: part.name, accepted: part.accepted, distractors: [] };
-    return { number, name: part.name, given, right: given !== '' && checkTypedAnswer(given, card).verdict !== 'wrong' };
+  if (task.type !== 'label') return [];
+  const figure = toFigure(task.figure);
+  const blanks = figureBlanks(figure);
+  const lines = labelLines(answer, blanks.length).map((line) => line.trim());
+  // «100 000», «100'000» and «100000» are the same number.
+  const digits = (value: string) => value.replace(/[\s'’.]/g, '');
+  const fits = (given: string, blank: (typeof blanks)[number]) => {
+    if (given === '') return false;
+    if (/^\d[\d\s'’.]*$/.test(blank.name) && /^\d[\d\s'’.]*$/.test(given)) return digits(given) === digits(blank.name);
+    const card: LearnCard = { id: `${task.id}-${blank.number}`, kind: 'qa', prompt: '', answer: blank.name, accepted: blank.accepted, distractors: [] };
+    return checkTypedAnswer(given, card).verdict !== 'wrong';
+  };
+  if (!blanksUnordered(figure)) return blanks.map((blank, i) => ({ number: blank.number, name: blank.name, given: lines[i]!, right: fits(lines[i]!, blank) }));
+  // The terms of an overview have no order: each answer may be any of the hidden terms, but each term only once.
+  const open = [...blanks];
+  const found = lines.map((given) => {
+    const index = open.findIndex((blank) => fits(given, blank));
+    return index >= 0 ? open.splice(index, 1)[0]! : null;
   });
+  return lines.map((given, i) => ({ number: i + 1, name: (found[i] ?? open.shift())!.name, given, right: found[i] !== null }));
 }
 
 /**

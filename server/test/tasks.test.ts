@@ -36,7 +36,7 @@ const DOC_ANSWER = {
   ],
 };
 
-const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [] };
+const NO_FIGURE = { kind: 'none', name: '', marks: [], title: '', unit: '', labels: [], values: [], range: [], rows: [] };
 const pictureTask = (patch: Record<string, unknown>, figure: Record<string, unknown> = {}) => ({
   type: 'short',
   goal: 1,
@@ -70,6 +70,13 @@ const PICTURE_ANSWER = {
     // Not solvable: it talks about pictures it does not have, or names the part with another number.
     pictureTask({ type: 'open', prompt: 'Vergleiche die beiden Bruchbilder. Welcher Bruch ist grösser?', answer: '3/4' }),
     pictureTask({ prompt: 'Wie heisst das Teil mit der Nummer 2?', answer: 'die Sehne' }, { kind: 'diagram', name: 'gelenk', marks: ['sehne', 'muskel'] }),
+    // Graphics the AI fills itself: a process with two hidden steps, a table to read from.
+    pictureTask(
+      { type: 'label', prompt: 'Ergänze: Bronchien und Luftröhre fehlen.', solution: 'Die Luft strömt durch die Luftröhre in die Bronchien.', points: 1 },
+      { kind: 'chain', title: 'Der Weg der Atemluft', labels: ['Nase', 'Rachen', 'Luftröhre', 'Bronchien', 'Lungenbläschen'], marks: ['Bronchien', 'Luftröhre'] },
+    ),
+    pictureTask({ prompt: 'Was verbindet Muskel und Knochen?', answer: 'Sehne' }, { kind: 'table', labels: ['Teil', 'Aufgabe'], rows: ['Band | verbindet Knochen', 'Sehne | verbindet Muskel und Knochen'], marks: [] }),
+    pictureTask({ type: 'label', prompt: 'Ergänze.' }, { kind: 'cycle', labels: ['Ei', 'Raupe'], marks: ['Ei'] }),
   ],
 };
 
@@ -316,7 +323,11 @@ describe('documents of «Aufgaben»', () => {
     const schema = call.body.response_format.json_schema.schema.properties.tasks.items;
     expect(schema.required).toContain('figure');
     expect(schema.properties.type.enum).toContain('label');
-    expect(schema.properties.figure.properties.kind.enum).toEqual(['none', 'diagram', 'bar', 'line', 'pie']);
+    expect(schema.properties.figure.properties.kind.enum).toEqual(['none', 'diagram', 'timeline', 'chain', 'cycle', 'tree', 'table', 'bar', 'line', 'pie']);
+    expect(schema.properties.figure.required).toContain('rows');
+    // Timeline, process, cycle, overview and table are explained for every topic.
+    expect(call.system).toContain('"timeline" Zeitstrahl');
+    expect(call.system).toContain('type "label" (Ergänzen)');
 
     expect(doc.tasks.map((t) => [t.type, t.figure?.kind ?? null])).toEqual([
       ['label', 'diagram'],
@@ -324,6 +335,8 @@ describe('documents of «Aufgaben»', () => {
       ['label', 'diagram'],
       ['short', 'bar'],
       ['truefalse', null],
+      ['label', 'chain'],
+      ['short', 'table'],
     ]);
     // The second look gets what the picture shows.
     const check = ai.calls.find((c) => c.system.includes('prüfst Prüfungsaufgaben'))!;
@@ -407,25 +420,41 @@ describe('document helpers', () => {
   });
 
   it('offers only pictures that fit the chosen goals', () => {
-    expect(figureOffer(docRequest({ topic: BODY_TOPIC }))).toEqual({ diagrams: [], graphics: [] });
+    expect(figureOffer(docRequest({ topic: BODY_TOPIC }))).toEqual({ diagrams: [], graphics: [], special: [] });
     const offer = figureOffer(docRequest({ topic: BODY_TOPIC, figures: true }));
     expect(offer.diagrams[0]!.id).toBe('gelenk');
     expect(offer.diagrams.map((d) => d.id)).toEqual(['gelenk', 'arm']);
     // Only the chosen goals count: the second one is about charts, not about the body.
     expect(figureOffer(docRequest({ topic: BODY_TOPIC, figures: true, goalIds: ['goal-0002'] })).diagrams.map((d) => d.id)).toEqual(['skelett', 'herz', 'atmung', 'verdauung', 'gelenk']);
     expect(figureOffer(docRequest({ topic: { ...BODY_TOPIC, title: 'Mensch und Tier' }, figures: true, goalIds: ['goal-0002'] })).diagrams).toEqual([]);
-    expect(offer.graphics).toEqual(['bar', 'line', 'pie']);
-    // The Romans need no picture; a topic on fractions gets the fraction.
-    expect(figureOffer(docRequest({ figures: true }))).toEqual({ diagrams: [], graphics: [] });
+    const general = ['timeline', 'chain', 'cycle', 'tree', 'table', 'bar', 'line', 'pie'];
+    expect(offer.graphics).toEqual(general);
+    // The Romans get no diagram of the library, but the graphics for every topic; fractions get the fraction too.
+    expect(figureOffer(docRequest({ figures: true }))).toEqual({ diagrams: [], graphics: general, special: [] });
+    expect(documentPrompt(docRequest({ figures: true }))).toContain('"timeline" Zeitstrahl');
+    expect(documentPrompt(docRequest({ figures: true }))).not.toContain('Schaubilder aus der Sammlung');
+    expect(documentPrompt(docRequest({ figures: true }))).not.toContain('"fraction"');
     const fractions = { ...TOPIC_FOR_DOC, title: 'Bruchrechnen', subject: 'Mathematik', goals: [{ id: 'g1', text: 'Du kannst Brüche erkennen.', content: 'Zähler, Nenner.' }] };
-    expect(figureOffer(docRequest({ topic: fractions, figures: true }))).toMatchObject({ diagrams: [], graphics: ['fraction'] });
+    expect(figureOffer(docRequest({ topic: fractions, figures: true }))).toMatchObject({ diagrams: [], special: ['fraction'], graphics: [...general, 'fraction'] });
     expect(documentPrompt(docRequest({ topic: fractions, figures: true }))).toContain('"fraction" Bruchbild');
   });
 
   it('cleans picture tasks: parts and names from the library, nothing that cannot be drawn', () => {
     const offer = figureOffer(docRequest({ topic: BODY_TOPIC, figures: true }));
     const tasks = toTasks(PICTURE_ANSWER, BODY_TOPIC.goals, 'tasks', offer);
-    expect(tasks).toHaveLength(5);
+    expect(tasks).toHaveLength(7);
+    // Ergänzen: a graphic the AI filled itself. The numbers follow the graphic, the prompt must not give the
+    // words away, the solution stays the one of the AI; one point per hidden text.
+    expect(tasks[5]).toMatchObject({
+      type: 'label',
+      prompt: 'Ergänze den Ablauf: Was gehört zu den Nummern 1 und 2?',
+      answer: '1 Luftröhre · 2 Bronchien',
+      solution: 'Die Luft strömt durch die Luftröhre in die Bronchien.',
+      points: 2,
+      lines: 2,
+      figure: { kind: 'chain', items: ['Nase', 'Rachen', 'Luftröhre', 'Bronchien', 'Lungenbläschen'], hidden: [2, 3] },
+    });
+    expect(tasks[6]).toMatchObject({ type: 'short', answer: 'Sehne', figure: { kind: 'table', columns: 2, hidden: [] } });
     // Beschriften: unknown parts are left out, one point and one line per part, the solution explains each part.
     expect(tasks[0]).toMatchObject({
       type: 'label',
@@ -440,21 +469,38 @@ describe('document helpers', () => {
     expect(tasks[0]!.solution).toContain('1 Sehne: Die Sehne verbindet den Muskel mit dem Knochen');
     // A short question on a numbered part accepts the other names of the library.
     expect(tasks[1]).toMatchObject({ type: 'short', answer: 'Sehne', accepted: ['Sehnen'], figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne'] } });
-    // A prompt that names the parts is replaced.
-    expect(tasks[2]).toMatchObject({ type: 'label', prompt: 'Beschrifte die Teile 1 bis 2.', answer: '1 Sehne · 2 Beuger (Bizeps)' });
+    // The task of a label is always written by the app – the model's «Beschrifte Sehne und Muskel.» gave it away.
+    expect(tasks[2]).toMatchObject({ type: 'label', prompt: 'Beschrifte die Teile 1 und 2.', answer: '1 Sehne · 2 Beuger (Bizeps)' });
     expect(tasks[3]!.figure).toEqual({ kind: 'bar', title: 'Schulweg', unit: 'Kinder', labels: ['zu Fuss', 'Velo', 'Bus'], values: [12, 7, 4] });
     expect(tasks[4]).toMatchObject({ type: 'truefalse', figure: null });
     // Without an offer no task has a picture – those that need one are dropped.
     expect(toTasks(PICTURE_ANSWER, BODY_TOPIC.goals, 'tasks').map((t) => t.prompt)).toEqual(['Die Sehne verbindet Muskel und Knochen.', 'Vergleiche die beiden Bruchbilder. Welcher Bruch ist grösser?']);
+    // A solution of the model that counts numbers is dropped: the app numbers in the order of the graphic.
+    const numbered = { tasks: [pictureTask({ type: 'label', solution: 'Nummer 1 ist die Puppe, Nummer 2 das Ei.' }, { kind: 'cycle', labels: ['Ei', 'Raupe', 'Puppe', 'Falter'], marks: ['Puppe', 'Ei'] })] };
+    expect(toTasks(numbered, BODY_TOPIC.goals, 'tasks', offer)[0]).toMatchObject({ prompt: 'Ergänze den Kreislauf: Was gehört zu den Nummern 1 und 2?', answer: '1 Ei · 2 Puppe', solution: '' });
+    // A choice without its right answer is asked openly – unless it only makes sense with the options.
+    const lost = (prompt: string) => ({ tasks: [pictureTask({ type: 'choice', prompt, options: ['a', 'b'], answer: 'c' })] });
+    expect(toTasks(lost('Wann wurde Rom gegründet?'), BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(1);
+    expect(toTasks(lost('Welcher Satz ist korrekt?'), BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(0);
+    // A question on a hidden place must name what is hidden there.
+    const place = (answer: string) => ({ tasks: [pictureTask({ prompt: 'Was gehört an die Stelle von Nummer 2?', answer }, { kind: 'chain', labels: ['Gras', 'Hase', 'Fuchs'], marks: ['Gras', 'Fuchs'] })] });
+    expect(toTasks(place('Fuchs'), BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(1);
+    expect(toTasks(place('Gras'), BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(0);
     // «Bild» as a thing (a painting to measure) needs no picture.
     const frame = { tasks: [pictureTask({ prompt: 'Ein rechteckiges Bild ist 4 cm breit und 6 cm lang. Wie gross ist die Fläche?', answer: '24 cm²' }), pictureTask({ prompt: 'Was zeigt das Säulendiagramm im Bild?', answer: 'x' })] };
     expect(toTasks(frame, BODY_TOPIC.goals, 'tasks', offer).map((t) => t.answer)).toEqual(['24 cm²']);
     // The right number is kept.
     const right = { tasks: [pictureTask({ prompt: 'Wie heisst das Teil mit der Nummer 2?', answer: 'der Muskel' }, { kind: 'diagram', name: 'gelenk', marks: ['sehne', 'muskel'] })] };
     expect(toTasks(right, BODY_TOPIC.goals, 'tasks', offer)).toHaveLength(1);
-    // The check cannot change what a diagram is labelled with.
-    const checked = applyChecks(tasks, [{ index: 0, correct: false, reason: 'Falsch.', answer: 'Knochen', solution: 'x' }]);
+    // The check cannot change what a diagram is labelled with. A graphic the AI filled itself cannot be
+    // repaired: with a doubt, the task is left out.
+    const checked = applyChecks(tasks, [
+      { index: 0, correct: false, reason: 'Falsch.', answer: 'Knochen', solution: 'x' },
+      { index: 5, correct: false, reason: 'Der Rachen kommt vor der Nase.', answer: 'x', solution: 'y' },
+    ]);
     expect(checked[0]).toEqual(tasks[0]);
+    expect(checked).toHaveLength(6);
+    expect(checked.map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4', 't5', 't7']);
   });
 
   it('keeps at most 20 results, the latest, ordered by time', () => {
