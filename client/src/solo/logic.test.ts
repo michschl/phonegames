@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { makePuzzle, memoDeck, memoScore, memoStars, puzzlePoints, seeded, slideSeconds, SORT_SETS, sortRound, starsFor } from './logic.ts';
+import {
+  CONCERT,
+  concertBeat,
+  concertFrogs,
+  concertStars,
+  firstMelody,
+  growMelody,
+  makePuzzle,
+  melodyPoints,
+  memoDeck,
+  memoScore,
+  memoStars,
+  puzzlePoints,
+  seeded,
+  slideSeconds,
+  SORT_SETS,
+  sortRound,
+  starsFor,
+} from './logic.ts';
 
 describe('Memo-Blitz', () => {
   it('lays out pairs and rewards few moves', () => {
@@ -64,5 +82,54 @@ describe('Sortier-Rutsche', () => {
 
   it('gives stars for a share of the best result', () => {
     expect([starsFor(1), starsFor(0.7), starsFor(0.4), starsFor(0.1)]).toEqual([3, 2, 1, 0]);
+  });
+});
+
+describe('Frosch-Konzert', () => {
+  it('lets the melody grow note by note, never three times the same frog in a row', () => {
+    for (const level of [1, 2] as const) {
+      const { frogs, first, goal } = CONCERT[level];
+      expect(concertFrogs(level)).toHaveLength(frogs);
+      for (let seed = 0; seed < 60; seed++) {
+        const rng = seeded(seed);
+        let melody = firstMelody(level, rng);
+        expect(melody).toHaveLength(first);
+        while (melody.length < goal) {
+          const longer = growMelody(melody, frogs, rng);
+          // What was sung so far stays as it is.
+          expect(longer.slice(0, melody.length)).toEqual(melody);
+          expect(longer).toHaveLength(melody.length + 1);
+          melody = longer;
+        }
+        for (const [i, frog] of melody.entries()) {
+          expect(frog).toBeGreaterThanOrEqual(0);
+          expect(frog).toBeLessThan(frogs);
+          if (i >= 2) expect(melody[i - 1] === frog && melody[i - 2] === frog).toBe(false);
+        }
+      }
+    }
+    // After two notes of one frog, another one has to follow.
+    expect(growMelody([3, 1, 1], 2, seeded(1))).toEqual([3, 1, 1, 0]);
+  });
+
+  it('gives every frog its own voice, from low to high', () => {
+    for (const level of [1, 2] as const) {
+      const notes = concertFrogs(level).map((frog) => frog.note);
+      expect([...notes].sort((a, b) => a - b)).toEqual(notes);
+      expect(new Set(concertFrogs(level).map((frog) => frog.color)).size).toBe(notes.length);
+    }
+  });
+
+  it('sings faster as the melody grows, counts points and stars', () => {
+    for (const level of [1, 2] as const) {
+      const { first, slow, fast, goal } = CONCERT[level];
+      expect(concertBeat(level, first)).toBe(slow);
+      for (let n = first + 1; n <= goal; n++) expect(concertBeat(level, n)).toBeLessThanOrEqual(concertBeat(level, n - 1));
+      expect(concertBeat(level, 60)).toBe(fast);
+    }
+    expect(melodyPoints(6, true)).toBe(90);
+    expect(melodyPoints(6, false)).toBe(60);
+    expect([4, 5, 7, 9, 12].map((n) => concertStars(1, n))).toEqual([0, 1, 2, 3, 3]);
+    expect([5, 6, 9, 12].map((n) => concertStars(2, n))).toEqual([0, 1, 2, 3]);
   });
 });

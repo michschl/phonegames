@@ -238,3 +238,62 @@ export function bubbleColors(level: SoloLevel): readonly BubbleColor[] {
 export function bubblePoints(streak: number): number {
   return 10 + Math.min(10, streak * 2);
 }
+
+/* -------------------------------------------------------- Frosch-Konzert */
+
+/** The six glow frogs, from the lowest voice to the highest (a pentatonic scale: every melody sounds friendly). */
+export const FROGS = [
+  { id: 'pink', name: 'Pink', color: '#ff4f8d', note: 261.63 },
+  { id: 'orange', name: 'Orange', color: '#ff8a3d', note: 293.66 },
+  { id: 'gelb', name: 'Gelb', color: '#ffd23f', note: 329.63 },
+  { id: 'gruen', name: 'Grün', color: '#6fe05a', note: 392 },
+  { id: 'blau', name: 'Blau', color: '#2ec5ff', note: 440 },
+  { id: 'lila', name: 'Lila', color: '#a46bff', note: 523.25 },
+] as const;
+
+export type Frog = (typeof FROGS)[number];
+
+/** How a concert goes for an age: how many frogs sing, how long the first melody is, how fast they sing, when it is won. */
+export const CONCERT: Record<SoloLevel, { frogs: number; first: number; slow: number; fast: number; goal: number; stars: [number, number, number] }> = {
+  1: { frogs: 4, first: 2, slow: 0.66, fast: 0.42, goal: 12, stars: [5, 7, 9] },
+  2: { frogs: 6, first: 3, slow: 0.56, fast: 0.34, goal: 15, stars: [6, 9, 12] },
+};
+
+/** Mistakes a concert forgives. */
+export const CONCERT_HEARTS = 3;
+
+/** The frogs of a concert: all six for the older ones, four with wide steps between their voices for the younger ones. */
+export function concertFrogs(level: SoloLevel): readonly Frog[] {
+  return level === 1 ? [FROGS[0], FROGS[2], FROGS[3], FROGS[5]] : FROGS;
+}
+
+/** The melody grows by one note: any frog, but never the same one three times in a row. */
+export function growMelody(melody: readonly number[], frogs: number, rng: Rng = Math.random): number[] {
+  const n = melody.length;
+  const twice = n >= 2 && melody[n - 1] === melody[n - 2] ? melody[n - 1] : -1;
+  const choices = Array.from({ length: frogs }, (_, i) => i).filter((i) => i !== twice);
+  return [...melody, pick(choices, rng)];
+}
+
+/** The melody a concert begins with. */
+export function firstMelody(level: SoloLevel, rng: Rng = Math.random): number[] {
+  let melody: number[] = [];
+  for (let i = 0; i < CONCERT[level].first; i++) melody = growMelody(melody, CONCERT[level].frogs, rng);
+  return melody;
+}
+
+/** Seconds from one note to the next: the longer the melody, the faster the frogs sing. */
+export function concertBeat(level: SoloLevel, length: number): number {
+  const { slow, fast, first } = CONCERT[level];
+  return Math.max(fast, slow - Math.max(0, length - first) * 0.022);
+}
+
+/** Points for a melody played back: 10 per note, half as much again if it was right at the first try. */
+export function melodyPoints(length: number, clean: boolean): number {
+  return length * (clean ? 15 : 10);
+}
+
+/** Stars by the longest melody played back. */
+export function concertStars(level: SoloLevel, longest: number): number {
+  return CONCERT[level].stars.filter((needed) => longest >= needed).length;
+}

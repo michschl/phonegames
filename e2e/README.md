@@ -14,6 +14,7 @@ Die wichtigsten Abläufe der App, durchgespielt in Chromium auf einem Handy-Bild
 | `allein.spec.ts` | «Allein» im Tab «Spiele» (der Tab merkt sich den Bereich), Memo-Blitz mit Rekord, die vier anderen 2D-Spiele starten und beenden; «Belohnungen»: Münzen an, mit Code schützen, im Kartenkasten verdienen, schenken, Runde und Auto bezahlen |
 | `arena.spec.ts` | Einstellung «Grafik», Raumdenker mit Familien-Rangliste, Level in Kugelbahn, Orbit und Kettenreaktion, Pistenjagd und Beat-Bahn starten; Eltern blenden die Arena aus (auch in «Entdecken») |
 | `curling.spec.ts` | «Polar-Curling» (3D): eine ganze Partie gegen die Pinguine – zielen durch Zurückziehen, «Wischen!» und Reiben, Tasten (Pfeile, Leertaste, D), Wertung, zweites End, Ergebnis mit Rangliste; für 8–12 mit Kurve, 320 × 568 px und Querformat. Der Test liest von der kleinen Karte des Hauses ab, wo der Stein liegen bleiben würde, und drückt bei den Pinguinen aufs Eis, damit sie sich beeilen |
+| `frosch.spec.ts` | «Frosch-Konzert» (3D): Der Test hört wie ein Kind zu – er notiert, welche Frösche beim Vorsingen aufleuchten (`data-lit` auf den Knöpfen), und tippt sie nach. Die Melodie wächst, Ziffern und Tab/Enter spielen mit, ein falscher Frosch kostet ein Herz und die Melodie wird wiederholt, nach drei Fehlern das Ergebnis mit Rangliste; für 8–12 sechs Frösche, 320 × 568 px und Querformat (alle Knöpfe treffbar) |
 | `plumps.spec.ts` | «Plumps!» (Stäbchen-Würfelspiel): ganze Partie mit dem Zahlenwürfel bis zur Rangliste, Farbwürfel, beide Würfel mit Wahl und Doppeltreffer, Weiterwürfeln, 320 × 568 px und Querformat mit acht Personen. Die Würfel bekommen ihre Augen aus `Math.random`, der Test gibt sie für einen Wurf vor |
 | `rangliste.spec.ts` | Punkte pro Person in einem Gemeinschaftsspiel und die Rangliste der Familie auf seinem Startbildschirm |
 | `rechtliches.spec.ts` | Impressum, AGB und Datenschutz ohne Konto; Zustimmung bei der Registrierung und für bestehende Konten – bzw. ohne Betreiberangaben keine Zustimmung (je nach `legalReady()` läuft der eine oder der andere Teil) |
@@ -24,9 +25,9 @@ Die wichtigsten Abläufe der App, durchgespielt in Chromium auf einem Handy-Bild
   Stripe werden nie aufgerufen. Anders als vorerst in Produktion ist das Abo hier eingeschaltet; der Einladungscode
   `PARTY-2026` gibt kostenlose Konten. Playwright startet ihn selbst (Port 3100).
 - **Service Worker** sind in den Tests ausgeschaltet; das Update-Verhalten der PWA ist hier nicht abgedeckt.
-- **3D:** Der Testbrowser zeichnet ohne Grafikkarte; die Arena-Spiele und «Polar-Curling» laufen darum ohne Effekte
-  und langsam (rund 10 bis 15 Bilder pro Sekunde), diese Tests haben entsprechend mehr Zeit. Der Curling-Test rechnet
-  mit einem Bildpunkt pro CSS-Pixel, damit die Bilder schneller kommen.
+- **3D:** Der Testbrowser zeichnet ohne Grafikkarte; die Arena-Spiele, «Polar-Curling» und «Frosch-Konzert» laufen darum ohne Effekte
+  und langsam (rund 10 bis 15 Bilder pro Sekunde), diese Tests haben entsprechend mehr Zeit. Die Tests der beiden 3D-Einzelspiele
+  rechnen mit einem Bildpunkt pro CSS-Pixel, damit die Bilder schneller kommen.
 - **Barrierefreiheit**: `expectAccessible()` prüft mit axe-core (WCAG 2.2 AA), nachdem die Einblend-Animationen
   fertig sind.
 

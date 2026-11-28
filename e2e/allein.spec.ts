@@ -23,7 +23,7 @@ test('Allein spielen: Bereich im Tab «Spiele», Memo-Blitz mit Rekord, Spiele w
   await register(page, 'Lea');
   await page.getByRole('radiogroup', { name: 'Spielart' }).getByRole('radio', { name: 'Allein' }).click();
   await expect(page).toHaveURL('/allein');
-  await expect(page.locator('.solo-tile')).toHaveCount(6);
+  await expect(page.locator('.solo-tile')).toHaveCount(7);
   await expectAccessible(page);
   // The tab remembers the area.
   await page.locator('.tabbar a', { hasText: 'Konto' }).click();
