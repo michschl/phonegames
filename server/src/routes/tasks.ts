@@ -4,6 +4,7 @@ import type { Database } from '../db.ts';
 import { HttpError } from '../http.ts';
 import { countLearnUsage, countTaskUsage, deleteDocument, getDocument, getTaskUsage, listDocuments, saveDocument } from '../repo.ts';
 import { randomToken } from '../security.ts';
+import { figureBlanks, figureFacts, getDiagram, labelPrompt, NO_PICTURES, picturesFor, toFigure, type GraphicKind, type PictureOffer, type TaskFigure } from '../../../shared/figures.ts';
 import { topicGoalSchema } from '../schemas.ts';
 import {
   LIMITS,
@@ -207,6 +208,146 @@ const DIFFICULTY: Record<TaskDocRequest['difficulty'], string> = {
   hard: 'anspruchsvoll: mehr Anwenden, Begründen, Vergleichen und Transfer auf neue Beispiele',
 };
 
+/**
+ * The pictures the AI may use in a document: the diagrams of the library that fit the topic, the graphics it
+ * fills with the content of any topic, and the graphics of mathematics. Empty for app versions that cannot
+ * show pictures yet.
+ */
+export type FigureOffer = PictureOffer;
+
+export function figureOffer(request: TaskDocRequest): FigureOffer {
+  if (!request.figures) return NO_PICTURES;
+  return picturesFor(request.topic, request.goalIds);
+}
+
+const offers = (offer: FigureOffer) => offer.diagrams.length > 0 || offer.graphics.length > 0;
+
+/** The schema of a document; with pictures on offer, every task also describes its figure. */
+function docSchema(offer: FigureOffer): object {
+  if (!offers(offer)) return DOC_SCHEMA;
+  const task = DOC_SCHEMA.properties.tasks.items;
+  const kinds = ['none', ...(offer.diagrams.length > 0 ? ['diagram'] : []), ...offer.graphics];
+  const texts = { type: 'array', items: { type: 'string' } };
+  const numbers = { type: 'array', items: { type: 'number' } };
+  return {
+    ...DOC_SCHEMA,
+    properties: {
+      ...DOC_SCHEMA.properties,
+      tasks: {
+        type: 'array',
+        items: {
+          ...task,
+          required: [...task.required, 'figure'],
+          properties: {
+            ...task.properties,
+            type: { type: 'string', enum: [...task.properties.type.enum, 'label'] },
+            figure: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['kind', 'name', 'marks', 'title', 'unit', 'labels', 'values', 'range', 'rows'],
+              properties: { kind: { type: 'string', enum: kinds }, name: { type: 'string' }, marks: texts, title: { type: 'string' }, unit: { type: 'string' }, labels: texts, values: numbers, range: numbers, rows: texts },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+const GRAPHIC_HELP: Record<GraphicKind, string> = {
+  timeline: '"timeline" Zeitstrahl: labels = 3 bis 7 Ereignisse, values = die Jahreszahlen dazu (gleich lang; vor Christus als negative Zahl, z. B. -753).',
+  chain: '"chain" Ablauf oder Kette (Arbeitsschritte, Nahrungskette, Weg einer Sache): labels = 3 bis 7 Schritte in der richtigen Reihenfolge. Zwischen den Schritten zeichnet die App Pfeile.',
+  cycle: '"cycle" Kreislauf (z. B. Entwicklung eines Tiers, Jahreslauf, Stoffkreislauf): labels = 3 bis 6 Stationen in der richtigen Reihenfolge; nach der letzten folgt wieder die erste.',
+  tree: '"tree" Übersicht einer abgeschlossenen Einteilung (z. B. die fünf Klassen der Wirbeltiere, die drei Gewalten): title = der Oberbegriff, labels = alle 2 bis 7 Unterbegriffe oder Teile – alle gehören zur selben Gruppe. Nicht für lose Beispiele.',
+  table: '"table" Tabelle (z. B. Konjugation eines Verbs, Wertetabelle, Vergleich von Merkmalen, zwei Gruppen nebeneinander wie Leiter und Nichtleiter): labels = 2 bis 4 Spaltentitel, rows = 1 bis 7 Zeilen; jede Zeile ist ein Text mit " | " zwischen den Zellen, z. B. "tu | es".',
+  bar: '"bar" Säulendiagramm: title, unit (was gezählt wird), labels und values gleich lang (2 bis 8 Werte). Die Werte sind einfache Zahlen, die sich an den Hilfslinien ablesen lassen.',
+  line: '"line" Liniendiagramm für einen Verlauf: title, unit, labels (z. B. Monate) und values gleich lang (3 bis 12 Werte).',
+  pie: '"pie" Kreisdiagramm für Anteile eines Ganzen: title, labels und values gleich lang (2 bis 6 Werte). values bestimmen nur die Grösse der Kreisteile; im Bild stehen der Titel und die labels. Schreibe in die labels, was die Kinder sehen sollen (z. B. "Velo 25 %" oder "Velo ¼"), aber nie die gesuchte Antwort.',
+  numberline: '"numberline" Zahlenstrahl: range = [von, bis, Schritt der Striche], values = die Zahlen an den Marken A, B, C … (im Bild steht nur der Buchstabe). Frage z. B. «Welche Zahl gehört zu A?».',
+  fraction: '"fraction" Bruchbild: name "circle" oder "bar", values = [Anzahl gleicher Teile, gefärbte Teile] – oder name "grid" für das Hunderterfeld (Prozent, Dezimalzahlen): values = [100, gefärbte Felder]. Frage z. B. «Welcher Bruch ist gefärbt?».',
+  clock: '"clock" Uhr mit Zeigern: values = [Stunde 0–23, Minute]. Im Bild steht keine Zeit. Frage z. B. «Wie spät ist es?».',
+  shape:
+    '"shape" ebene Figur mit Massen. name und values (die Masse als Zahlen): "rectangle" [Breite, Höhe] · "square" [Seite] · "triangle" (rechtwinklig) [Grundseite, Höhe] · "triangle_iso" (gleichschenklig) [Grundseite, Höhe] · "triangle_equi" (gleichseitig) [Seite] · "triangle_any" (allgemein, die Höhe ist eingezeichnet) [Grundseite, Höhe] · "parallelogram" [Grundseite, Höhe] · "trapezoid" [untere Seite, obere Seite, Höhe] · "rhombus" (Raute) [Diagonale e, Diagonale f] · "circle" [Radius] · "circle_d" [Durchmesser] · "lshape" (zusammengesetzte Fläche: Rechteck mit ausgeschnittener Ecke) [ganze Breite, ganze Höhe, Breite des Ausschnitts, Höhe des Ausschnitts]. labels = was an diesen Massen steht, in derselben Reihenfolge, z. B. ["8 cm", "5 cm"]; "?" oder ein Buchstabe für die gesuchte Grösse. Ein weiteres Label beschriftet die schräge Seite (triangle, parallelogram), den Schenkel (triangle_iso, trapezoid), die Höhe (triangle_equi) oder die Seite (rhombus). labels leer und unit gesetzt: Die App schreibt die Zahlen mit der Einheit an.',
+  angle:
+    '"angle" Winkel. name "single": ein Winkel, values = [Grad], labels = [was im Winkel steht, z. B. "α", "?" oder "65°"] · "protractor": ein Winkel auf dem Winkelmesser zum Ablesen, values = [Grad von 0 bis 180, durch 5 teilbar] · "adjacent": Nebenwinkel an einer Geraden, values = [der gegebene Winkel], labels = [Beschriftung des gegebenen, des gesuchten Winkels], z. B. ["125°", "α"] · "triangle": Dreieck mit Innenwinkeln, values = [α, β] (γ ergibt sich), labels = [bei α, bei β, bei γ], z. B. ["50°", "60°", "γ"].',
+  solid:
+    '"solid" Körper im Schrägbild. name und values: "cube" [Kante] · "cuboid" [Länge, Breite, Höhe] · "cylinder" [Radius, Höhe] · "pyramid" (quadratische Grundfläche) [Grundkante, Höhe] · "cone" [Radius, Höhe] · "sphere" [Radius] · "prism" (Dreiecksprisma) [Grundseite und Höhe des Dreiecks, Länge]. labels wie bei shape in der Reihenfolge der values; ohne labels und ohne unit zeigt das Bild nur den Körper (zum Benennen, für Ecken, Kanten und Flächen).',
+  grid:
+    '"grid" Koordinatensystem. range = [x von, x bis, y von, y bis] (ganze Zahlen, je höchstens 20 Einheiten), values = die Punkte als Zahlenpaare hintereinander [x1, y1, x2, y2, …], labels = ihre Namen, z. B. ["A", "B"]. name "points": nur Punkte (Koordinaten ablesen) · "polygon": die Punkte der Reihe nach zur Figur verbunden · "path": Streckenzug oder Graph durch die Punkte · "line": Gerade durch genau zwei Punkte (z. B. Graph einer linearen Funktion) · "cells": Figur auf Häuschenpapier ohne Zahlen, zum Auszählen von Fläche und Umfang (nur ganze Zahlen).',
+  wall: '"wall" Zahlenmauer: values = die unterste Reihe von links nach rechts (3 bis 5 Zahlen, passend zum Zahlenraum der Stufe). Die App rechnet alle Steine aus (jeder Stein ist die Summe der zwei darunter) – du rechnest nichts. labels = welche Steine sichtbar sind, Reihe für Reihe von oben nach unten: "x" sichtbar, "?" gesucht; bei drei Steinen unten z. B. ["?", "?", "?", "x", "x", "x"]. Aufgabenart "label"; answer und solution bleiben leer.',
+  dots: '"dots" Punktefeld für Malrechnungen: values = [Reihen, Punkte pro Reihe] (je 1 bis 10); ein dritter Wert färbt die ersten so vielen Spalten anders, z. B. [7, 8, 5] für 7·5 + 7·3. Frage z. B. «Welche Malrechnung passt zum Punktefeld?».',
+  thermometer: '"thermometer": values = [Temperatur], range = [tiefster Wert, höchster Wert, Schritt der Striche], z. B. [-20, 30, 2]; die Temperatur liegt auf einem Strich. Im Bild steht keine Zahl bei der Säule.',
+  ruler: '"ruler" Lineal mit einem Stift zum Ablesen der Länge: values = [Anfang, Ende] in cm (0 bis 15, höchstens eine Dezimalstelle), z. B. [0, 7.4] oder [2, 11.5].',
+  money: '"money" Geld in Franken: values = jede Münze und Note einzeln mit ihrem Wert, z. B. [20, 5, 2, 0.5, 0.2] (es gibt 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 1000). Frage z. B. «Wie viel Geld ist das?» oder nach dem Rückgeld.',
+};
+
+const TEXT_GRAPHICS: readonly GraphicKind[] = ['timeline', 'chain', 'cycle', 'tree', 'table'];
+
+/** What the AI is told about pictures: which ones there are and how a task asks for one. */
+export function figurePrompt(offer: FigureOffer, durationMin: number): string {
+  if (!offers(offer)) return '';
+  const texts = offer.graphics.filter((kind) => TEXT_GRAPHICS.includes(kind));
+  const charts = offer.graphics.filter((kind) => !TEXT_GRAPHICS.includes(kind));
+  const lines = [
+    '',
+    'Bilder und Grafiken:',
+    '- Die App zeichnet die Bilder selbst, du wählst nur aus und lieferst den Inhalt. Jede Aufgabe hat das Feld figure. Bei den',
+    '  meisten Aufgaben ist figure.kind "none" – dann bleiben alle anderen Felder von figure leer ("" bzw. []).',
+    `- Wo ein Bild beim Verstehen oder Abfragen hilft, haben etwa ${durationMin === 15 ? '2' : durationMin === 30 ? '2 bis 3' : '3 bis 4'} Aufgaben eines (Schaubild oder Grafik); der Rest bleibt`,
+    '  ohne Bild. Prüfe bei jedem Lernziel, ob es Teile zum Benennen, eine Reihenfolge, einen Ablauf, einen Kreislauf, eine',
+    '  Einteilung oder etwas zum Vergleichen enthält – das sind die Aufgaben für ein Bild. Handelt das Thema selbst von',
+    '  Grafiken (Diagramme, Brüche, Geometrie), dürfen es mehr sein.',
+    '- Eine Aufgabe zeigt höchstens ein Bild – also keine Aufgabe, die zwei Bilder vergleicht. Eine Aufgabe mit figure.kind',
+    '  "none" darf kein Bild voraussetzen. Das Bild muss zum Lösen gebraucht werden und darf die Antwort nicht verraten.',
+  ];
+  if (offer.diagrams.length > 0) {
+    lines.push(
+      '- Schaubilder aus der Sammlung der App – nimm sie zuerst, wenn eines zu einem Lernziel passt: figure.kind "diagram",',
+      '  name = Kennung des Schaubilds, marks = Kennungen der Teile, die im Bild eine Nummer bekommen (Nummer 1 ist das erste',
+      '  Teil in marks). Schaubilder und ihre Teile (Kennung = Name):',
+      ...offer.diagrams.map((diagram) => `  • ${diagram.id} – «${diagram.title}»: ${diagram.parts.map((part) => `${part.id} = ${part.name}`).join(', ')}`),
+      '  Zwei Arten von Aufgaben dazu:',
+      '  a) type "label" (Beschriften): 3 bis 6 Teile in marks; die Aufgabenstellung schreibt die App selbst. answer, options,',
+      '     accepted und solution bleiben leer (die App kennt die Namen).',
+      '  b) eine andere Aufgabenart zu einem oder zwei nummerierten Teilen, z. B. short «Wie heisst das Teil mit der Nummer 1?»',
+      '     oder open «Welche Aufgabe hat das Teil mit der Nummer 1?». Nenne im prompt nur die Nummer, nie den Namen.',
+      '  Nimm nur Teile, die zum Kernstoff und zur Stufe passen.',
+    );
+  }
+  if (texts.length > 0) {
+    lines.push(
+      '- Grafiken, die du mit dem Stoff füllst – für jedes Thema, wo es eine Reihenfolge, einen Ablauf, einen Kreislauf, eine',
+      '  Einteilung oder einen Vergleich zu zeigen gibt:',
+      ...texts.map((kind) => `  • ${GRAPHIC_HELP[kind]}`),
+      '  Jeder Eintrag ist kurz (höchstens 40 Zeichen), fachlich richtig und stammt aus dem Kernstoff. marks = die Einträge, die im',
+      '  Bild hinter einer Nummer versteckt sind – genau so geschrieben wie in labels bzw. in der Zelle (bei der Tabelle nie ein',
+      '  Spaltentitel). Die App nummeriert sie in der Reihenfolge der Grafik: Der erste versteckte Eintrag (beim Zeitstrahl der',
+      '  früheste) ist Nummer 1. Versteckt wird immer der Text, nie die Jahreszahl. Zwei Arten von Aufgaben dazu:',
+      '  a) type "label" (Ergänzen): 2 bis 5 Einträge in marks; die Aufgabenstellung schreibt die App selbst. answer, options und',
+      '     accepted bleiben leer; solution: ein bis zwei Sätze, die den Zusammenhang erklären – ohne Nummern zu nennen.',
+      '     Verstecke nur, was sich aus dem Rest der Grafik und dem Kernstoff eindeutig ergibt; mindestens die Hälfte bleibt sichtbar.',
+      '     Verstecke nie ein Beispiel, für das es viele gleich gute Antworten gäbe (Kupfer als Beispiel für einen Leiter) – nur',
+      '     Einträge mit genau einer richtigen Antwort (die Form «es» zu «tu», der Schritt zwischen zwei anderen).',
+      '  b) eine andere Aufgabenart: zu einer einzigen versteckten Stelle («Was gehört an die Stelle von Nummer 1?») oder – mit',
+      '     leerem marks – zum Ablesen und Weiterdenken («Was geschah zuerst?», «Was passiert, wenn dieser Schritt fehlt?»). Die',
+      '     Antwort darf dann nicht wörtlich in der Grafik stehen.',
+    );
+  }
+  if (charts.length > 0) {
+    lines.push(
+      '- Diagramme und Grafiken aus Zahlen (Mathematik, Geometrie) – wo die Aufgabe das Ablesen, Messen oder Rechnen am Bild übt:',
+      ...charts.map((kind) => `  • ${GRAPHIC_HELP[kind]}`),
+      '  Antwort und Musterlösung müssen genau zu den Zahlen der Grafik passen; rechne jede Lösung nach. Wiederhole im prompt',
+      '  nicht alle Zahlen – die Grafik zeigt sie – und verrate im Bild nie die gesuchte Grösse. Bei Bildern zum Ablesen',
+      '  (Thermometer, Lineal, Winkelmesser, Punktefeld, Uhr, Zahlenstrahl, Geld, Koordinaten) nennt der prompt den abzulesenden',
+      '  Wert nie: «Wie warm ist es?», nicht «Das Thermometer zeigt −5 °C». Das Bild zeigt, was du angibst – verlange also',
+      '  nicht, etwas einzuzeichnen, das schon im Bild ist. Erfinde keine Zahlen zu echten Orten, Ländern oder Ereignissen:',
+      '  Nimm Zahlen aus dem Kernstoff oder erkennbar erfundene Beispiele («Klasse 5b»).',
+    );
+  }
+  return lines.join('\n');
+}
+
 const DOC_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -236,7 +377,7 @@ const DOC_SCHEMA = {
   },
 } as const;
 
-export function documentPrompt(request: TaskDocRequest): string {
+export function documentPrompt(request: TaskDocRequest, offer: FigureOffer = figureOffer(request)): string {
   const { topic, kind, durationMin, difficulty } = request;
   const size = documentSize(kind, durationMin);
   const goals = topic.goals
@@ -272,7 +413,7 @@ Regeln:
 - Nur fachlich korrekte, eindeutige Aufgaben, die sich mit dem Kernstoff lösen lassen. Die Antwort darf nicht in
   der Aufgabe stehen. Keine Aufgabe doppelt.
 - prompt: klare Aufgabenstellung in der Du-Form. Bei Rechnungen Formeln mit Unicode-Zeichen (x², ½, √, ·, ÷, ≤),
-  kein LaTeX. Keine Bilder oder Skizzen voraussetzen.
+  kein LaTeX. ${offers(offer) ? 'Bilder gibt es nur über das Feld figure (siehe unten) – sonst keine Bilder oder Skizzen voraussetzen.' : 'Keine Bilder oder Skizzen voraussetzen.'}
 - options: nur bei choice, sonst leer. answer: bei choice der genaue Text der richtigen Antwort; bei truefalse
   «richtig» oder «falsch»; bei short die erwartete Antwort; bei open die Kernaussage der Lösung in einem Satz.
 - accepted: bei short weitere richtige Schreibweisen, sonst leer.
@@ -281,34 +422,88 @@ Regeln:
 - lines: Platz für die Antwort auf Papier in Zeilen – short 1, open 3 bis 10 je nach erwarteter Länge (Rechnungen
   mit Lösungsweg eher mehr), choice und truefalse 0.
 - title: z. B. «${KIND_LABEL[kind]}: ${topic.title}». intro: ein bis zwei Sätze Anleitung (Zeit, was erlaubt ist).
-- Schweizer Rechtschreibung (ss statt ß). Fremdsprachige Wörter exakt.
+- Schweizer Rechtschreibung (ss statt ß). Fremdsprachige Wörter exakt.${figurePrompt(offer, durationMin)}
 Antworte ausschliesslich mit JSON nach dem Schema.`;
 }
 
-const TYPES: readonly DocTaskType[] = ['choice', 'truefalse', 'short', 'open'];
+const TYPES: readonly DocTaskType[] = ['choice', 'truefalse', 'short', 'open', 'label'];
+
+/** A task that talks about a picture it does not have («Vergleiche die beiden Bruchbilder») cannot be solved. */
+const NEEDS_PICTURE =
+  /\b(?:(?:schau|bruch|kreis|balken)bild\w*|abbildung\w*|abgebildet\w*)\b|\b(?:im|beiden|folgenden?|obigen?|nebenstehenden?)\s+bild(?:er|ern|es)?\b|\b(?:im|aus dem)\s+\w*diagramm\b|\bin der grafik\b|\b(?:im|auf dem|am)\s+zeitstrahl\b|\b(?:in|aus) der tabelle\b|\b(?:am|auf dem|im)\s+(?:thermometer|lineal|winkelmesser|geodreieck|punktefeld|hunderterfeld)\b|\bzahlenmauer\b|\bschrägbild\b/i;
+
+/**
+ * A short answer that names a part of the diagram must be the part with the number the prompt asks for:
+ * «Wie heisst das Teil mit der Nummer 2?» with the name of part 3 would teach something wrong.
+ */
+function wrongNumber(prompt: string, answer: string, figure: TaskFigure | null): boolean {
+  const blanks = figureBlanks(figure);
+  if (blanks.length === 0) return false;
+  const asked = [...prompt.matchAll(/\b(?:nummer|nr\.?|teil|stelle|ziffer|zahl)\s*(\d)\b/gi)].map((match) => Number(match[1]));
+  if (new Set(asked).size !== 1) return false;
+  const names = (blank: (typeof blanks)[number]) => [blank.name, ...blank.accepted].map(plain);
+  const meant = blanks.find(({ number }) => number === asked[0]);
+  if (!meant) return true;
+  const given = plain(answer).replace(/^(?:der|die|das)\s+/, '');
+  return !names(meant).includes(given) && blanks.some((blank) => names(blank).includes(given));
+}
 const plain = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim();
 const longText = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const clamp = (value: unknown, min: number, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 
-/** The model's tasks, cleaned: broken ones are dropped, the rest made consistent. */
-export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: TaskDocKind): DocTask[] {
+/**
+ * The model's tasks, cleaned: broken ones are dropped, the rest made consistent. A task whose picture
+ * cannot be drawn (unknown diagram, impossible numbers, not on offer) is dropped – it could not be solved.
+ */
+export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: TaskDocKind, offer: FigureOffer = NO_PICTURES): DocTask[] {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const tasks: DocTask[] = [];
   const seen = new Set<string>();
+  const offered = offer.diagrams.map((diagram) => diagram.id);
   for (const item of Array.isArray(data.tasks) ? data.tasks : []) {
     if (!item || typeof item !== 'object') continue;
     const task = item as Record<string, unknown>;
     let type: DocTaskType = TYPES.includes(task.type as DocTaskType) ? (task.type as DocTaskType) : 'open';
-    const prompt = longText(task.prompt, 1200);
+    let prompt = longText(task.prompt, 1200);
     let answer = longText(task.answer, 600);
-    if (!prompt || seen.has(plain(prompt))) continue;
+
+    // The picture, if the task asks for one.
+    const wanted = task.figure && typeof task.figure === 'object' ? (task.figure as Record<string, unknown>).kind : 'none';
+    let figure = wanted && wanted !== 'none' ? toFigure(task.figure, offered) : null;
+    if (figure && figure.kind !== 'diagram' && !offer.graphics.includes(figure.kind)) figure = null;
+    if (wanted && wanted !== 'none' && !figure) continue;
+    if (!figure && offers(offer) && NEEDS_PICTURE.test(prompt)) continue;
+    let solution = longText(task.solution, 3000);
+    let labelled = 0;
+    // A number wall is always there to be filled in.
+    if (figure?.kind === 'wall') type = 'label';
+    if (type === 'label') {
+      // Beschriften und Ergänzen: what stands behind the numbers of the picture.
+      const blanks = figureBlanks(figure);
+      if (!figure || blanks.length < (figure.kind === 'wall' ? 1 : 2)) continue;
+      labelled = blanks.length;
+      // Always asked in the same words: what the model writes here often does not fit its own picture
+      // («Ergänze die Jahreszahlen» where the events are hidden) or gives the answer away.
+      prompt = labelPrompt(figure);
+      answer = blanks.map(({ number, name }) => `${number} ${name}`).join(' · ');
+      // The parts of a diagram are explained by the library, not by the model, and a number wall is worked out
+      // by the app. For its own graphics the model explains – but not with numbers: the app gives them out in
+      // the order of the graphic.
+      if (figure.kind === 'diagram') solution = blanks.map(({ number, name, info }) => `${number} ${name}: ${info}`).join('\n');
+      else if (figure.kind === 'wall') solution = 'Jeder Stein ist die Summe der beiden Steine darunter.';
+      else if (/\b(?:nummer|nr\.?|stelle|lücke)\s*\d|(?:^|\s)\d\s*[:=)]/i.test(solution)) solution = '';
+    }
+    const key = plain(prompt) + (figure ? `|${JSON.stringify(figure)}` : '');
+    if (!prompt || seen.has(key)) continue;
     let options = type === 'choice' ? [...new Set((Array.isArray(task.options) ? task.options : []).map((o) => text(o, 200)).filter(Boolean))].slice(0, 5) : [];
     if (type === 'choice') {
       const right = options.find((o) => plain(o) === plain(answer));
       if (right && options.length >= 2) answer = right;
       else {
-        // The right answer is not among the options: still a good question, asked openly.
+        // The right answer is not among the options: still a good question, asked openly – unless it only
+        // makes sense with the options («Welcher dieser Sätze ist korrekt?»).
+        if (/\b(?:folgende[nrms]?|diese[rnms]?|korrekt|richtig|stimmt|passt|trifft zu)\b/i.test(prompt)) continue;
         type = 'short';
         options = [];
       }
@@ -319,8 +514,13 @@ export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: Task
       else if (value.startsWith('falsch') || value === 'false') answer = 'falsch';
       else continue;
     }
-    if (!answer) continue;
-    seen.add(plain(prompt));
+    if (!answer || (type === 'short' && wrongNumber(prompt, answer, figure))) continue;
+    seen.add(key);
+    // A short answer that names a numbered part: the other names of the library count too.
+    const named =
+      type === 'short' && figure?.kind === 'diagram'
+        ? getDiagram(figure.id)?.parts.find((part) => figure.marks.includes(part.id) && [part.name, ...part.accepted].some((name) => plain(name) === plain(answer)))
+        : undefined;
     const goalNumber = typeof task.goal === 'number' ? task.goal : NaN;
     const goal = goals[goalNumber - 1];
     const defaultLines = type === 'open' ? 5 : type === 'short' ? 1 : 0;
@@ -331,11 +531,13 @@ export function toTasks(raw: unknown, goals: Pick<TopicGoal, 'id'>[], kind: Task
       prompt,
       options,
       answer,
-      accepted: type === 'short' ? texts(task.accepted, 6).filter((a) => plain(a) !== plain(answer)) : [],
-      solution: longText(task.solution, 3000),
-      points: kind === 'quiz' && type !== 'open' ? 1 : clamp(task.points, 1, 20, type === 'open' ? 3 : 1),
-      lines: type === 'choice' || type === 'truefalse' ? 0 : clamp(task.lines, 1, 16, defaultLines),
+      accepted: type === 'short' ? [...new Set([...texts(task.accepted, 6), ...(named ? [named.name, ...named.accepted] : [])])].filter((a) => plain(a) !== plain(answer)).slice(0, 10) : [],
+      solution,
+      // One point for every part to label.
+      points: labelled > 0 ? labelled : kind === 'quiz' && type !== 'open' ? 1 : clamp(task.points, 1, 20, type === 'open' ? 3 : 1),
+      lines: labelled > 0 ? labelled : type === 'choice' || type === 'truefalse' ? 0 : clamp(task.lines, 1, 16, defaultLines),
       doubt: '',
+      figure,
     });
     if (tasks.length >= LIMITS.tasksPerDocument) break;
   }
@@ -373,7 +575,11 @@ Prüfe jede Aufgabe einzeln: Ist die Aufgabenstellung eindeutig und fachlich kor
 genau eine Antwort richtig, die angegebene)? Stimmt die Musterlösung, auch jede Rechnung? correct = false, sobald
 etwas falsch, irreführend oder mehrdeutig ist. Dann: reason in einem kurzen Satz, und wenn du die richtige Lösung
 sicher kennst, answer und solution korrigiert (bei choice muss answer genau einer der Antworten entsprechen; bei
-truefalse «richtig» oder «falsch»). Bist du unsicher, lass answer und solution leer. Antworte nur mit JSON.`;
+truefalse «richtig» oder «falsch»). Bist du unsicher, lass answer und solution leer.
+Bei «Bild dazu» siehst du, was das Bild zeigt; «Nummer 1 = …» steht im Bild nur als Nummer und ist gesucht. Bei
+Aufgaben der Art label prüfe: Stimmt die Grafik fachlich (Reihenfolge, Jahreszahlen, Zuordnung)? Lässt sich jede
+gesuchte Nummer aus dem Rest der Grafik und dem Schulstoff eindeutig bestimmen? Passen mehrere Antworten gleich gut
+(z. B. lose Beispiele, zwei vermischte Gruppen), ist correct = false. Antworte nur mit JSON.`;
 
 /** A second look at every task: fixes wrong answers and solutions, marks what it cannot fix. */
 async function checkTasks(config: LearnConfig, tasks: DocTask[], log: FastifyBaseLogger): Promise<DocTask[]> {
@@ -387,7 +593,7 @@ async function checkTasks(config: LearnConfig, tasks: DocTask[], log: FastifyBas
           content: tasks
             .map(
               (task, i) =>
-                `${i}. [${task.type}] ${task.prompt}${task.options.length ? ` | Antworten: ${task.options.join(' / ')}` : ''} | Antwort: ${task.answer} | Musterlösung: ${task.solution}`,
+                `${i}. [${task.type}] ${task.prompt}${task.figure ? ` | Bild dazu: ${figureFacts(task.figure)}` : ''}${task.options.length ? ` | Antworten: ${task.options.join(' / ')}` : ''} | Antwort: ${task.answer} | Musterlösung: ${task.solution.replace(/\n/g, ' ')}`,
             )
             .join('\n'),
         },
@@ -406,10 +612,18 @@ async function checkTasks(config: LearnConfig, tasks: DocTask[], log: FastifyBas
 /** Puts the corrections of the check into the tasks. */
 export function applyChecks(tasks: DocTask[], checks: unknown): DocTask[] {
   const result = tasks.map((task) => ({ ...task }));
+  const dropped = new Set<DocTask>();
   for (const item of Array.isArray(checks) ? checks : []) {
     const check = item as { index?: unknown; correct?: unknown; reason?: unknown; answer?: unknown; solution?: unknown };
     const task = typeof check.index === 'number' ? result[check.index] : undefined;
     if (!task || check.correct !== false) continue;
+    if (task.type === 'label') {
+      // What a diagram is labelled with comes from the library – the check has no say in it. A graphic the AI
+      // filled itself cannot be repaired here (the answers are what the picture hides): with a doubt – a wrong
+      // order, hidden texts that cannot be told for sure – the task is left out rather than handed to a child.
+      if (task.figure?.kind !== 'diagram' && task.figure?.kind !== 'wall') dropped.add(task);
+      continue;
+    }
     const reason = shorten(text(check.reason, 400), 160) || 'Bitte prüfen.';
     let answer = text(check.answer, 600);
     if (task.type === 'choice') answer = task.options.find((o) => plain(o) === plain(answer)) ?? '';
@@ -425,7 +639,7 @@ export function applyChecks(tasks: DocTask[], checks: unknown): DocTask[] {
       task.doubt = reason;
     }
   }
-  return result;
+  return result.filter((task) => !dropped.has(task));
 }
 
 /* ------------------------------------------------------------- results */
@@ -504,6 +718,7 @@ const docRequestSchema = z.object({
   durationMin: z.union([z.literal(15), z.literal(30), z.literal(45)]),
   difficulty: z.enum(['easy', 'mixed', 'hard']),
   goalIds: z.array(z.string().max(64)).max(LIMITS.goalsPerTopic),
+  figures: z.boolean().optional(),
 });
 
 const docIdSchema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{10,64}$/, 'Ungültige Unterlage.') });
@@ -729,16 +944,17 @@ async function writeDocument(
   log: FastifyBaseLogger,
 ): Promise<Pick<TaskDocument, 'title' | 'intro' | 'tasks'>> {
   const goals = request.topic.goals;
+  const offer = figureOffer(request);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const raw = (await chat(
         config,
         {
           messages: [
-            { role: 'system', content: documentPrompt(request) },
+            { role: 'system', content: documentPrompt(request, offer) },
             { role: 'user', content: 'Erstelle die Unterlage mit Musterlösungen.' },
           ],
-          response_format: { type: 'json_schema', json_schema: { name: 'unterlage', strict: true, schema: DOC_SCHEMA } },
+          response_format: { type: 'json_schema', json_schema: { name: 'unterlage', strict: true, schema: docSchema(offer) } },
           reasoning_effort: 'none',
           temperature: 0.4,
           max_tokens: 14000,
@@ -746,7 +962,7 @@ async function writeDocument(
         'document',
         log,
       )) as Record<string, unknown>;
-      let tasks = toTasks(raw, goals, request.kind);
+      let tasks = toTasks(raw, goals, request.kind, offer);
       if (tasks.length < 3) throw new UpstreamError('too few tasks');
       try {
         tasks = await checkTasks(config, tasks, log);
@@ -756,7 +972,8 @@ async function writeDocument(
       }
       return {
         title: text(raw.title, 120) || `${KIND_LABEL[request.kind]}: ${request.topic.title}`,
-        intro: text(raw.intro, 400),
+        // «Bearbeite die 8 Aufgaben» – if some were dropped, the number would be wrong.
+        intro: text(raw.intro, 400).replace(/\b\d+(?=\s+(?:Aufgaben|Fragen)\b)/g, String(tasks.length)),
         tasks,
       };
     } catch (error) {

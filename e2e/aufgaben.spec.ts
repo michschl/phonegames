@@ -89,6 +89,7 @@ test('Aufgaben: Wissenstest erstellen, mit Lösungen ansehen, als PDF speichern'
   await expect(page.getByText('Noch 20 von 20 Unterlagen diesen Monat')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Schwierigkeit' }).getByRole('radio', { name: 'Grundlagen' }).click();
   await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await expect(page.locator('.doc-pictures')).toHaveText(/Mit Grafiken, wo es passt: Zeitstrahl, Ablauf, Kreislauf, Übersicht, Tabelle oder Diagramm\./);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Wissenstest erstellen' }).click();
 
@@ -221,4 +222,148 @@ test('Aufgaben: in der App lösen, Papier-Ergebnis, gezielt üben, Lernkarten un
   await expect(exam).toContainText('«Die Römer»');
   await exam.click();
   await expect(page).toHaveURL(topicUrl);
+});
+
+test('Aufgaben mit Bildern: Schaubild beschriften, Grafik ablesen, PDF mit Bild', async ({ page }) => {
+  await register(page, 'Lea');
+  await page.goto('/aufgaben/neu');
+  await page.getByRole('button', { name: 'Lernziele selbst schreiben' }).click();
+  await page.getByLabel('Titel').fill('Der menschliche Körper');
+  await page.getByLabel('Lernziel 1', { exact: true }).fill('Du kannst die Teile eines Gelenks benennen.');
+  await page.getByRole('button', { name: 'Lernziel hinzufügen' }).click();
+  await page.getByLabel('Lernziel 2', { exact: true }).fill('Du kannst den Puls aus einem Diagramm ablesen.');
+  await page.getByRole('button', { name: 'Thema speichern' }).click();
+  await page.getByRole('link', { name: 'Unterlage erstellen' }).click();
+  // The page says which pictures fit the chosen goals.
+  await expect(page.locator('.doc-pictures')).toContainText('Mit Bildern, wo es passt: Aufbau eines Gelenks · Aufbau des Herzens – dazu Zeitstrahl, Ablauf, Übersicht, Tabelle oder Diagramm.');
+  await page.getByRole('checkbox', { name: /Gelenks/ }).uncheck();
+  await expect(page.locator('.doc-pictures')).not.toContainText('Gelenks');
+  await page.getByRole('checkbox', { name: /Gelenks/ }).check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Wissenstest erstellen' }).click();
+
+  // The app draws the pictures: a diagram with numbers (never with the names) and a chart.
+  await expect(page.locator('h1')).toHaveText('Wissenstest: Der menschliche Körper', { timeout: 15_000 });
+  await expect(page.locator('.doc-task')).toHaveCount(5);
+  const joint = page.getByRole('img', { name: 'Schaubild «Aufbau eines Gelenks» mit den Nummern 1 bis 4' });
+  await expect(joint).toBeVisible();
+  await expect(joint.locator('svg text')).toHaveText(['1', '2', '3', '4']);
+  await expect(page.getByRole('img', { name: 'Schaubild «Aufbau eines Gelenks» mit der Nummer 1' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Säulendiagramm «Puls in einer Minute» in Schläge: Ruhe 70, Gehen 100, Rennen 160$/ })).toBeVisible();
+  await expect(page.locator('.doc-task').first()).toContainText('Beschriften');
+  await expect(page.locator('.doc-task').first()).toContainText('4 Punkte');
+  // A graphic the AI filled: two stations of the cycle stand behind numbers.
+  const cycle = page.getByRole('img', { name: 'Kreislauf «Der Weg des Blutes»: Herz → Nummer 1 → Körper → Nummer 2 → zurück zum Anfang' });
+  await expect(cycle).toBeVisible();
+  await expect(page.locator('.doc-task').last()).toContainText('Ergänzen');
+  await expect(page.getByText('Arterien')).toHaveCount(0);
+  await expect(page.getByText('Sehne', { exact: false })).toHaveCount(1); // only in the richtig/falsch statement
+  await expectAccessible(page);
+  await page.getByRole('radiogroup', { name: 'Ansicht' }).getByRole('radio', { name: 'Mit Lösungen' }).click();
+  await expect(page.getByText('1 Sehne: Die Sehne verbindet den Muskel mit dem Knochen')).toBeVisible();
+  await expect(page.getByText('(auch: Kapsel)')).toBeVisible();
+  await expectAccessible(page);
+
+  // The PDF carries the pictures too.
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Aufgaben und Lösungen/ }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(await download.path());
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.length).toBeGreaterThan(20_000);
+
+  // Solve in the app: one field per number; each part counts for itself.
+  await page.getByRole('link', { name: 'In der App lösen' }).click();
+  await expect(page.getByText('5 Aufgaben · 9 Punkte · etwa 15 Minuten')).toBeVisible();
+  await page.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(page.locator('h1')).toHaveText('Aufgabe 1 von 5');
+  await expect(page.getByRole('img', { name: /Aufbau eines Gelenks/ })).toBeVisible();
+  await page.getByLabel('Antwort zu Nummer 1').fill('sehne');
+  await page.getByLabel('Antwort zu Nummer 2').fill('Muskle');
+  await page.getByLabel('Antwort zu Nummer 3').fill('Knorpel');
+  await page.getByLabel('Antwort zu Nummer 4').fill('Knochen');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  // Leaving keeps every field.
+  await page.reload();
+  await page.getByRole('button', { name: 'Aufgabe 1, beantwortet' }).click();
+  await expect(page.getByLabel('Antwort zu Nummer 3')).toHaveValue('Knorpel');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel('Deine Antwort').fill('Kapsel');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('img', { name: /Säulendiagramm/ })).toBeVisible();
+  await page.getByLabel('Deine Antwort').fill('160');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('radio', { name: 'richtig' }).click();
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('img', { name: /Kreislauf «Der Weg des Blutes»/ })).toBeVisible();
+  await page.getByLabel('Antwort zu Nummer 1').fill('Arterien');
+  await page.getByLabel('Antwort zu Nummer 2').fill('venen');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Abgeben' }).click();
+
+  // Three of four parts are right: partly right, with a mark for every part.
+  await expect(page.locator('h1')).toHaveText('Lösungen');
+  const labelled = page.locator('.solve-check').first();
+  await expect(labelled).toHaveClass(/is-part/);
+  await expect(labelled.locator('.doc-task__points')).toHaveText('3 / 4');
+  await expect(labelled.locator('.solve-check__labels li.is-right')).toHaveCount(3);
+  await expect(labelled.locator('.solve-check__labels li.is-wrong')).toContainText('Knochen');
+  await expect(labelled).toContainText('4 Band: Bänder verbinden Knochen mit Knochen.');
+  await expect(page.locator('.solve-check.is-right')).toHaveCount(4);
+  await expect(page.locator('.solve-check').last()).toContainText('Lösung: 1 Arterien · 2 Venen');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Ergebnis speichern' }).click();
+  await expect(page.getByText('8 von 9 Punkten')).toBeVisible();
+});
+
+test('Aufgaben in Mathe und Geometrie: Zahlenmauer lösen, Fläche und Winkel am Bild', async ({ page }) => {
+  await register(page, 'Lea');
+  await page.goto('/aufgaben/neu');
+  await page.getByRole('button', { name: 'Lernziele selbst schreiben' }).click();
+  await page.getByLabel('Titel').fill('Rechnen und Geometrie');
+  await page.getByLabel('Lernziel 1', { exact: true }).fill('Du kannst Zahlenmauern lösen.');
+  await page.getByRole('button', { name: 'Lernziel hinzufügen' }).click();
+  await page.getByLabel('Lernziel 2', { exact: true }).fill('Du kannst den Flächeninhalt eines Parallelogramms berechnen und Winkel bestimmen.');
+  await page.getByRole('button', { name: 'Thema speichern' }).click();
+  await page.getByRole('link', { name: 'Unterlage erstellen' }).click();
+  // The pictures of mathematics that fit these goals.
+  await expect(page.locator('.doc-pictures')).toContainText('Mit Bildern, wo es passt: Figuren mit Massen · Winkel · Zahlenmauer');
+  await page.getByRole('button', { name: 'Wissenstest erstellen' }).click();
+
+  await expect(page.locator('h1')).toHaveText('Wissenstest: Rechnen und Geometrie', { timeout: 15_000 });
+  await expect(page.getByRole('img', { name: 'Zahlenmauer, von oben nach unten: Nummer 1; Nummer 2, Nummer 3; 3, 5, 7' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Parallelogramm mit den Angaben 7 cm, 4 cm' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Zwei Nebenwinkel an einer Geraden mit den Angaben 125°, α' })).toBeVisible();
+  // The app writes the task of the wall itself and knows its solution.
+  await expect(page.locator('.doc-task').first()).toContainText('Ergänze die Zahlenmauer: Welche Zahlen gehören zu den Nummern 1 bis 3?');
+  await expectAccessible(page);
+  await page.getByRole('radiogroup', { name: 'Ansicht' }).getByRole('radio', { name: 'Mit Lösungen' }).click();
+  await expect(page.locator('.doc-task').first()).toContainText('Lösung: 1 20 · 2 8 · 3 12');
+
+  // The PDF draws them too.
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Aufgaben und Lösungen/ }).click()]);
+  const { readFile } = await import('node:fs/promises');
+  expect((await readFile(await download.path())).length).toBeGreaterThan(15_000);
+
+  await page.getByRole('link', { name: 'In der App lösen' }).click();
+  await page.getByRole('button', { name: 'Los geht’s' }).click();
+  await page.getByLabel('Antwort zu Nummer 1').fill('20');
+  await page.getByLabel('Antwort zu Nummer 2').fill('8');
+  await page.getByLabel('Antwort zu Nummer 3').fill('13');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel('Deine Antwort').fill('28 cm²');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel('Deine Antwort').fill('55');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('radio', { name: 'richtig' }).click();
+  await page.getByRole('button', { name: 'Abgeben' }).click();
+  await expect(page.locator('h1')).toHaveText('Lösungen');
+  const wall = page.locator('.solve-check').first();
+  await expect(wall).toHaveClass(/is-part/);
+  await expect(wall.locator('.doc-task__points')).toHaveText('2 / 3');
+  await expect(page.locator('.solve-check.is-right')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Ergebnis speichern' }).click();
+  await expect(page.getByText('5 von 6 Punkten')).toBeVisible();
 });

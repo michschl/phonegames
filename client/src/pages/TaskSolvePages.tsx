@@ -5,12 +5,13 @@ import { Mascot } from '../components/Brand.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { BottomBar, Page, Section } from '../components/Layout.tsx';
 import { Notepad, type NoteStroke } from '../components/Notepad.tsx';
+import { TaskFigure } from '../components/TaskFigure.tsx';
 import { Avatar, Button, ConfirmSheet } from '../components/ui.tsx';
 import { CoinGain } from '../components/Coins.tsx';
 import { sound } from '../lib/audio.ts';
 import { haptic } from '../lib/device.ts';
-import { grade, KIND_INFO, totalPoints, TYPE_LABEL, usesGrid } from '../lib/taskDocs.ts';
-import { attemptPoints, attemptSummary, autoScore, formatGrade, formatPoints, goalStatus, GOAL_LEVEL } from '../lib/taskResults.ts';
+import { grade, KIND_INFO, totalPoints, typeLabel, usesGrid } from '../lib/taskDocs.ts';
+import { attemptPoints, attemptSummary, autoScore, formatGrade, formatPoints, goalStatus, GOAL_LEVEL, labelChecks, labelLines } from '../lib/taskResults.ts';
 import { createId } from '../lib/util.ts';
 import { useAuth } from '../store/auth.ts';
 import { useData, useRewards, useTopic } from '../store/data.ts';
@@ -106,6 +107,34 @@ function TaskAnswer({
           </button>
         ))}
       </div>
+    );
+  }
+  if (task.type === 'label') {
+    // One field per number of the picture; stored as one line per number.
+    const lines = labelLines(value, Math.max(1, task.lines));
+    return (
+      <ol className="solve-labels">
+        {lines.map((line, i) => (
+          <li key={i}>
+            <span className="solve-labels__num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <input
+              className="text-import solve-input"
+              value={line}
+              onChange={(e) => onChange(lines.map((old, j) => (j === i ? e.target.value.replace(/\n/g, ' ') : old)).join('\n'))}
+              placeholder={`Nummer ${i + 1}`}
+              aria-label={`Antwort zu Nummer ${i + 1}`}
+              inputMode={task.figure?.kind === 'wall' ? 'decimal' : undefined}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              enterKeyHint={i === lines.length - 1 ? 'done' : 'next'}
+              disabled={disabled}
+            />
+          </li>
+        ))}
+      </ol>
     );
   }
   if (task.type === 'short') {
@@ -303,13 +332,16 @@ export function SolvePage() {
           {tasks.map((task, i) => {
             const auto = autoScore(task, answerOf(task));
             const given = answerOf(task).trim();
+            const labels = labelChecks(task, answerOf(task));
+            // Partly right (some parts of a picture) is neither green nor red.
+            const mark = auto === null ? '' : auto >= task.points ? 'is-right' : auto > 0 ? 'is-part' : 'is-wrong';
             return (
-              <li key={task.id} className={`doc-task solve-check ${auto === null ? '' : auto > 0 ? 'is-right' : 'is-wrong'}`}>
+              <li key={task.id} className={`doc-task solve-check ${mark}`}>
                 <div className="doc-task__head">
                   <span className="doc-task__num" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <span className="doc-task__type">{TYPE_LABEL[task.type]}</span>
+                  <span className="doc-task__type">{typeLabel(task)}</span>
                   <span className="doc-task__points">
                     {auto === null
                       ? `${session.own[task.id] === undefined ? '?' : formatPoints(session.own[task.id]!)} / ${formatPoints(task.points)}`
@@ -317,14 +349,34 @@ export function SolvePage() {
                   </span>
                 </div>
                 <p className="doc-task__prompt">{task.prompt}</p>
-                <p className="solve-check__mine">
-                  <strong>Deine Antwort:</strong> {given || '–'}
-                  {auto !== null && <span className="solve-check__mark">{auto > 0 ? ' ✓' : ' ✗'}</span>}
-                </p>
+                {task.figure && <TaskFigure figure={task.figure} />}
+                {labels.length > 0 ? (
+                  <ol className="solve-check__labels" aria-label="Deine Antworten">
+                    {labels.map((label) => (
+                      <li key={label.number} className={label.right ? 'is-right' : 'is-wrong'}>
+                        <span className="solve-labels__num" aria-hidden="true">
+                          {label.number}
+                        </span>
+                        <span>
+                          <span className="sr-only">Nummer {label.number}: </span>
+                          {label.given || '–'}
+                          <span className="solve-check__mark">{label.right ? ' ✓' : ' ✗'}</span>
+                          <span className="sr-only">{label.right ? ' richtig' : ' falsch'}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="solve-check__mine">
+                    <strong>Deine Antwort:</strong> {given || '–'}
+                    {auto !== null && <span className="solve-check__mark">{auto > 0 ? ' ✓' : ' ✗'}</span>}
+                  </p>
+                )}
                 {(notes.current[task.id]?.length ?? 0) > 0 && <Notepad strokes={notes.current[task.id]!} grid={grid} readOnly label={`Notizen zu Aufgabe ${i + 1}`} />}
                 <div className="doc-task__solution">
                   <p>
-                    <strong>Lösung:</strong> {task.answer}
+                    <strong>Lösung:</strong>
+                    {task.type === 'label' && task.figure?.kind === 'diagram' ? '' : ` ${task.answer}`}
                   </p>
                   {task.solution && task.solution !== task.answer && <p className="doc-task__explain">{task.solution}</p>}
                 </div>
@@ -375,7 +427,7 @@ export function SolvePage() {
       </div>
       <article className="solve-task" aria-labelledby="solve-prompt">
         <div className="doc-task__head">
-          <span className="doc-task__type">{TYPE_LABEL[task.type]}</span>
+          <span className="doc-task__type">{typeLabel(task)}</span>
           <span className="doc-task__points">
             {formatPoints(task.points)} {task.points === 1 ? 'Punkt' : 'Punkte'}
           </span>
@@ -383,6 +435,7 @@ export function SolvePage() {
         <p id="solve-prompt" className="solve-task__prompt">
           {task.prompt}
         </p>
+        {task.figure && <TaskFigure figure={task.figure} sticky={task.type === 'label'} />}
         <TaskAnswer task={task} value={answerOf(task)} onChange={(value) => setAnswer(task, value)} />
         {(task.type === 'open' || (task.type === 'short' && grid)) && (
           <div className="solve-pad">
@@ -525,6 +578,7 @@ export function PaperResultPage() {
             <li key={task.id} className="paper-task">
               <p className="paper-task__prompt">
                 <strong>{i + 1}.</strong> {task.prompt}
+                {task.figure && <span className="paper-task__figure"> (mit Bild)</span>}
               </p>
               <p className="paper-task__answer">Lösung: {task.answer}</p>
               <PointsPicker

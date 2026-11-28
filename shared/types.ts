@@ -3,6 +3,8 @@
  * Keep this file free of runtime dependencies so both sides can import it.
  */
 
+import type { TaskFigure } from './figures.ts';
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -349,9 +351,10 @@ export type TaskDocKind = 'quiz' | 'tasks' | 'exam';
 export type TaskDifficulty = 'easy' | 'mixed' | 'hard';
 /**
  * choice = one of several answers, truefalse = «richtig» or «falsch», short = a word, number or short
- * phrase, open = explain, justify, calculate (written out, checked with the sample solution).
+ * phrase, open = explain, justify, calculate (written out, checked with the sample solution),
+ * label = name the numbered parts of a diagram (its picture is a diagram of the library).
  */
-export type DocTaskType = 'choice' | 'truefalse' | 'short' | 'open';
+export type DocTaskType = 'choice' | 'truefalse' | 'short' | 'open' | 'label';
 
 /** One task of a printable test, task sheet or practice exam. */
 export interface DocTask {
@@ -362,7 +365,10 @@ export interface DocTask {
   prompt: string;
   /** Answers to choose from (choice). */
   options: string[];
-  /** choice: the right option; truefalse: «richtig»/«falsch»; short: the answer; open: the core of the solution. */
+  /**
+   * choice: the right option; truefalse: «richtig»/«falsch»; short: the answer; open: the core of the
+   * solution; label: the names of the numbered parts («1 Sehne · 2 Muskel»).
+   */
   answer: string;
   /** Other answers that count (short). */
   accepted: string[];
@@ -373,6 +379,8 @@ export interface DocTask {
   lines: number;
   /** The check found a doubt that could not be fixed – shown in the preview, or empty. */
   doubt: string;
+  /** A picture that belongs to the task – drawn by the app (see figures.ts). Older documents have none. */
+  figure?: TaskFigure | null;
 }
 
 /** A person solved a document (in the app or on paper): points per task. */
@@ -423,6 +431,8 @@ export interface TaskDocRequest {
   durationMin: 15 | 30 | 45;
   difficulty: TaskDifficulty;
   goalIds: string[];
+  /** The app can show pictures: tasks may come with a diagram or a graphic. Older app versions send nothing. */
+  figures?: boolean;
 }
 
 /** Documents left this month. */

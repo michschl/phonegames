@@ -13,8 +13,6 @@ import { GamePlayPage, GameSetupPage } from './pages/GamePages.tsx';
 import { LearnHubPage, LearnPlayPage, StackLearnPage } from './pages/LearnPages.tsx';
 import { GroupEditPage, GroupsPage } from './pages/GroupsPage.tsx';
 import { NewStackPage, StackEditPage } from './pages/StackPages.tsx';
-import { DocumentPage, NewDocumentPage, NewTopicPage, TasksHubPage, TopicEditPage, TopicPage } from './pages/TaskPages.tsx';
-import { PaperResultPage, SolvePage } from './pages/TaskSolvePages.tsx';
 import { RewardsPage } from './pages/RewardsPage.tsx';
 import { SoloGamePage, SoloHubPage } from './pages/SoloPages.tsx';
 import { ArenaGamePage, ArenaHubPage } from './pages/ArenaPages.tsx';
@@ -126,10 +124,21 @@ function NotFound() {
   );
 }
 
+/*
+ * The pages of «Aufgaben» come in a package of their own, loaded when one of them is opened first: with the
+ * library of diagrams and maps they are large, and many families only play.
+ */
+type TaskPage = keyof typeof import('./pages/TaskPages.tsx');
+type SolvePageName = keyof typeof import('./pages/TaskSolvePages.tsx');
+const taskPage = (name: TaskPage) => () => import('./pages/TaskPages.tsx').then((pages) => ({ Component: pages[name] as () => React.JSX.Element }));
+const solvePage = (name: SolvePageName) => () => import('./pages/TaskSolvePages.tsx').then((pages) => ({ Component: pages[name] as () => React.JSX.Element }));
+
 const router = createBrowserRouter([
   {
     element: <Root />,
     errorElement: <ErrorPage />,
+    // Shown for a moment when the app is opened right on a page that is loaded later.
+    hydrateFallbackElement: <Backdrop />,
     children: [
       {
         element: <PublicOnly />,
@@ -157,7 +166,7 @@ const router = createBrowserRouter([
               { path: '/allein', element: <SoloHubPage /> },
               { path: '/arena', element: <ArenaHubPage /> },
               { path: '/lernen', element: <LearnHubPage /> },
-              { path: '/lernen/aufgaben', element: <TasksHubPage /> },
+              { path: '/lernen/aufgaben', lazy: taskPage('TasksHubPage') },
               { path: '/entdecken', element: <DiscoverPage /> },
               { path: '/gruppen', element: <GroupsPage /> },
               { path: '/konto', element: <AccountPage /> },
@@ -174,13 +183,13 @@ const router = createBrowserRouter([
           { path: '/spiel/:gameId', element: <GameSetupPage /> },
           { path: '/spiel/:gameId/los', element: <GamePlayPage /> },
           { path: '/lernen/:stackId', element: <StackLearnPage /> },
-          { path: '/aufgaben/neu', element: <NewTopicPage /> },
-          { path: '/aufgaben/:topicId', element: <TopicPage /> },
-          { path: '/aufgaben/:topicId/bearbeiten', element: <TopicEditPage /> },
-          { path: '/aufgaben/:topicId/unterlage', element: <NewDocumentPage /> },
-          { path: '/aufgaben/:topicId/:docId', element: <DocumentPage /> },
-          { path: '/aufgaben/:topicId/:docId/loesen', element: <SolvePage /> },
-          { path: '/aufgaben/:topicId/:docId/ergebnis', element: <PaperResultPage /> },
+          { path: '/aufgaben/neu', lazy: taskPage('NewTopicPage') },
+          { path: '/aufgaben/:topicId', lazy: taskPage('TopicPage') },
+          { path: '/aufgaben/:topicId/bearbeiten', lazy: taskPage('TopicEditPage') },
+          { path: '/aufgaben/:topicId/unterlage', lazy: taskPage('NewDocumentPage') },
+          { path: '/aufgaben/:topicId/:docId', lazy: taskPage('DocumentPage') },
+          { path: '/aufgaben/:topicId/:docId/loesen', lazy: solvePage('SolvePage') },
+          { path: '/aufgaben/:topicId/:docId/ergebnis', lazy: solvePage('PaperResultPage') },
           { path: '/lernen/:stackId/:mode', element: <LearnPlayPage /> },
         ],
       },

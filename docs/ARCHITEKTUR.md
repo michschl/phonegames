@@ -454,12 +454,49 @@ schlecht in Karten fassen lässt.
   «Bitte prüfen»). Die App fragt alle 3 Sekunden nach (`usePollPending`); hängt eine Unterlage länger als
   5 Minuten, gilt sie als fehlgeschlagen. Nur fertige Unterlagen zählen ans Monatslimit (`TASK_MONTHLY_LIMIT`).
   Unterlagen liegen auf dem Server und als Kopie im Gerät (`phonegames-documents`), damit sie offline lesbar sind.
+- **Bilder und Grafiken** ([`shared/figures.ts`](../shared/figures.ts), [`shared/diagrams/`](../shared/diagrams)):
+  Die KI zeichnet nie – sie beschreibt nur, welches Bild zu einer Aufgabe gehört (`DocTask.figure`). Drei Arten:
+  - **Schaubild oder Karte der Sammlung** (`DIAGRAMS`, nach Gebiet in `koerper.ts`, `natur.ts`, `erde.ts`,
+    `technik.ts`, `karten.ts`): SVG mit Teilen, je mit Kennung, Namen, weiteren Schreibweisen, Erklärung und zwei
+    Punkten für Zeiger und Nummer. Schaubilder sind von Hand gezeichnet; die Karten erzeugt
+    [`scripts/make-maps.mts`](../scripts/make-maps.mts) aus den npm-Paketen «datamaps» (Kantone, MIT) und
+    «world-atlas» (Natural Earth, gemeinfrei; ISC) – «swiss-maps» wird nicht verwendet, dessen Daten sind nicht
+    kommerziell nutzbar; Lizenztexte in `shared/diagrams/KARTEN-LIZENZEN.md` – Formen nie
+    von Hand, Nummern kleiner Gebiete im Skript von Hand gesetzt.
+  - **Grafik aus Texten** (`TextFigure`: `timeline`, `chain`, `cycle`, `tree`, `table`): Die KI liefert die Einträge;
+    einzelne können hinter Nummern versteckt sein (`hidden`).
+  - **Grafik aus Zahlen**: Diagramme (`bar`, `line`, `pie`), `numberline`, `fraction` (Kreis, Balken,
+    Hunderterfeld), `clock` – und in [`shared/mathFigures.ts`](../shared/mathFigures.ts) Geometrie und Rechnen:
+    `shape` (zwölf Figuren mit Massen), `angle`, `solid` (Körper im Schrägbild), `grid` (Koordinatensystem), `wall`
+    (Zahlenmauer), `dots`, `thermometer`, `ruler`, `money`. Die App rechnet mit: `wallBricks` füllt die Zahlenmauer
+    aus der untersten Reihe (versteckt wird nur, was sich Stein für Stein ergibt, sonst die klassische Mauer),
+    `mathFacts` liefert Umfang, Fläche, Volumen, fehlende Winkel, Steigung und Summen für die zweite Kontrolle.
+    Gemeinsame Zeichenhilfen stehen in [`shared/figureKit.ts`](../shared/figureKit.ts).
+
+  Der Server bietet an, was passt (`figureOffer` → `picturesFor`): Schaubilder nach Stichworten in Titel, Fach und
+  gewählten Lernzielen (`diagramsFor`; ein Stichwort mit «=» zählt nur als ganzes Wort), Text-Grafiken und Diagramme
+  für jedes Thema, die Bilder für Mathematik und Geometrie nach Stichworten (`graphicsFor`, `MATH_WORDS`). Dafür erweitert er Schema und Prompt
+  (`docSchema`, `figurePrompt`) und prüft die Antwort mit `toFigure` (unbekannte Schaubilder oder Teile, unmögliche
+  Zahlen → die Aufgabe fällt weg; ebenso Aufgaben, die von einem Bild reden, das sie nicht haben, oder zur gefragten
+  Nummer etwas anderes nennen). Bei der Aufgabenart `label` («Beschriften» bzw. «Ergänzen») steht hinter jeder Nummer
+  ein `FigureBlank` (`figureBlanks`): Die Aufgabenstellung schreibt immer die App (`labelPrompt`), Antwort, Punkte
+  (einer pro Nummer) und Zeilen folgen aus dem Bild; bei Schaubildern kommt auch die Musterlösung aus der Sammlung.
+  Eine Zahlenmauer ist immer eine solche Aufgabe, ihre Lösung rechnet die App.
+  Die zweite Kontrolle bekommt `figureFacts`; die Antworten einer `label`-Aufgabe ändert sie nie; zweifelt sie an
+  einer Grafik, die die KI gefüllt hat, fällt die Aufgabe weg. `figureSvg` zeichnet für Bildschirm (`components/TaskFigure.tsx`, mit `figureAlt`
+  als Beschreibung, die die Antwort nicht verrät) und PDF dasselbe SVG. Bilder gibt es nur, wenn die App
+  `figures: true` mitschickt – ältere App-Versionen im Gerät bekommen keine Aufgaben, die sie nicht zeigen können.
+  Die Seiten von «Aufgaben» samt Sammlung lädt die App erst beim ersten Öffnen (eigenes Paket, `lazy` in `App.tsx`).
 - **PDF:** im Browser mit pdfmake (`lib/taskPdf.ts`, erst bei Bedarf geladen, Schrift Roboto aus dem
   virtuellen Dateisystem – kein `eval`, läuft unter der CSP). Kopf mit Name/Datum/Punkten (Probeprüfung mit Note),
-  Linien bzw. 5-mm-Häuschen in Mathematik, Musterlösung auf neuer Seite, Notenskala (Note = Punkte ÷ Total × 5 + 1,
-  auf Halbe gerundet). Auf dem Handy über das Teilen-Menü, sonst als Download.
+  Linien bzw. 5-mm-Häuschen in Mathematik, Bilder als SVG, nummerierte Linien zum Beschriften, Musterlösung auf
+  neuer Seite, Notenskala (Note = Punkte ÷ Total × 5 + 1, auf Halbe gerundet). Auf dem Handy über das Teilen-Menü,
+  sonst als Download.
 - **Lösen in der App** (`pages/TaskSolvePages.tsx`): eine Aufgabe pro Seite; Auswahl und «richtig/falsch» per
-  Tipp, Kurzantworten getippt und tolerant geprüft (`autoScore` → `checkTypedAnswer`), ausführliche Aufgaben mit
+  Tipp, Kurzantworten getippt und tolerant geprüft (`autoScore` → `checkTypedAnswer`), beim Beschriften ein Feld
+  pro Nummer (gespeichert als eine Zeile pro Nummer, `labelChecks` wertet jede Nummer einzeln – in einer Übersicht
+  ohne Reihenfolge, Zahlen unabhängig von der Schreibweise der Tausender; breite Bilder bleiben beim Tippen
+  sichtbar), ausführliche Aufgaben mit
   Textfeld und **Notizblatt** (`components/Notepad.tsx`: Finger oder Stift, Druckstärke beim Stift, die Hand auf dem
   Bildschirm zeichnet nicht, sobald ein Stift erkannt wurde; Radierer entfernt ganze Striche; in Mathematik
   Häuschen). Antworten bleiben beim Verlassen erhalten (`phonegames-solve`). Nach dem Abgeben zeigt die App die

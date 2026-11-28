@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocTask, TaskDocument } from '../../../shared/types.ts';
-import { attemptSummary, autoScore, goalStatus, latestAttempt, weakGoals } from './taskResults.ts';
+import { typeLabel } from './taskDocs.ts';
+import { attemptSummary, autoScore, goalStatus, labelChecks, labelLines, latestAttempt, weakGoals } from './taskResults.ts';
 
 const task = (patch: Partial<DocTask>): DocTask => ({
   id: 't1',
@@ -44,6 +45,84 @@ describe('results of «Aufgaben»', () => {
     expect(autoScore(task({}), 'Aventicum')).toBe(0);
     expect(autoScore(task({}), '  ')).toBe(0);
     expect(autoScore(task({ type: 'open' }), 'egal')).toBeNull();
+  });
+
+  it('judges every part of a labelled picture for itself', () => {
+    const label = task({
+      type: 'label',
+      prompt: 'Beschrifte die Teile 1 bis 4.',
+      answer: '1 Sehne · 2 Muskel · 3 Gelenkknorpel · 4 Band',
+      accepted: [],
+      points: 4,
+      lines: 4,
+      figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel', 'gelenkknorpel', 'band'] },
+    });
+    // One line per number: a small typo and another usual name count, a wrong part does not.
+    const answer = 'sehne\nMuskle\nKnorpel\nSehne';
+    expect(labelChecks(label, answer).map((c) => [c.number, c.name, c.given, c.right])).toEqual([
+      [1, 'Sehne', 'sehne', true],
+      [2, 'Muskel', 'Muskle', true],
+      [3, 'Gelenkknorpel', 'Knorpel', true],
+      [4, 'Band', 'Sehne', false],
+    ]);
+    expect(autoScore(label, answer)).toBe(3);
+    expect(autoScore(label, 'Sehne')).toBe(1);
+    expect(autoScore(label, '\n\n\n')).toBe(0);
+    expect(autoScore(label, undefined)).toBe(0);
+    expect(autoScore(label, 'Sehne\nMuskel\nGelenkknorpel\nBänder')).toBe(4);
+    // Points that are not the number of parts are shared out, in halves.
+    expect(autoScore({ ...label, points: 2 }, answer)).toBe(1.5);
+    expect(labelLines('a\nb', 4)).toEqual(['a', 'b', '', '']);
+    // Other tasks have no labels; a picture that cannot be drawn is judged by hand.
+    expect(labelChecks(task({}), 'x')).toEqual([]);
+    expect(autoScore({ ...label, figure: null }, answer)).toBeNull();
+    // A short question on a picture is judged like any short answer.
+    expect(autoScore(task({ answer: 'Sehne', accepted: ['Sehnen'], figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne'] } }), 'die Sehnen')).toBe(1);
+  });
+
+  it('judges the hidden texts of a graphic like the parts of a diagram', () => {
+    const chain = task({
+      type: 'label',
+      prompt: 'Ergänze die Nummern 1 bis 2.',
+      answer: '1 Luftröhre · 2 Bronchien',
+      accepted: [],
+      points: 2,
+      lines: 2,
+      figure: { kind: 'chain', title: 'Der Weg der Atemluft', items: ['Nase', 'Rachen', 'Luftröhre', 'Bronchien', 'Lungenbläschen'], values: [], unit: '', columns: 0, hidden: [2, 3] },
+    });
+    expect(labelChecks(chain, 'luftröre\nNase').map((c) => [c.number, c.name, c.right])).toEqual([
+      [1, 'Luftröhre', true],
+      [2, 'Bronchien', false],
+    ]);
+    expect(autoScore(chain, 'Luftröhre\nBronchien')).toBe(2);
+    expect(autoScore(chain, 'Bronchien\nLuftröhre')).toBe(0);
+    // Two words that are equally good: either counts.
+    const table = task({ type: 'label', points: 1, lines: 1, figure: { kind: 'table', title: '', items: ['Teil', 'Aufgabe', 'Sehne / Sehnen', 'verbindet Muskel und Knochen'], values: [], unit: '', columns: 2, hidden: [2] } });
+    expect(autoScore(table, 'Sehnen')).toBe(1);
+    // The terms of an overview may come in any order – but each only once.
+    const tree = task({ type: 'label', points: 2, lines: 2, figure: { kind: 'tree', title: 'Römische Städte', items: ['Augusta Raurica', 'Vindonissa', 'Aventicum'], values: [], unit: '', columns: 0, hidden: [1, 2] } });
+    expect(autoScore(tree, 'Aventicum\nVindonissa')).toBe(2);
+    expect(labelChecks(tree, 'Aventicum\nRom').map((c) => [c.number, c.name, c.given, c.right])).toEqual([
+      [1, 'Aventicum', 'Aventicum', true],
+      [2, 'Vindonissa', 'Rom', false],
+    ]);
+    expect(autoScore(tree, 'Aventicum\nAventicum')).toBe(1);
+    // Numbers count however their thousands are written – but not another number.
+    const numbers = task({ type: 'label', points: 2, lines: 2, figure: { kind: 'table', title: '', items: ['Instrument', 'Unterschriften', 'Initiative', '100 000', 'Referendum', '50 000'], values: [], unit: '', columns: 2, hidden: [3, 5] } });
+    expect(autoScore(numbers, "100'000\n50000")).toBe(2);
+    expect(autoScore(numbers, '10 000\n50 000')).toBe(1);
+    // A number wall: the app knows every brick; decimals count with comma or point.
+    const wall = task({ type: 'label', points: 3, lines: 3, figure: { kind: 'wall', base: [1.5, 2.5, 4], hidden: [0, 1, 2] } });
+    expect(labelChecks(wall, '10.5\n4\n6,5').map((c) => [c.name, c.right])).toEqual([
+      ['10,5', true],
+      ['4', true],
+      ['6,5', true],
+    ]);
+    expect(autoScore(wall, '10\n4,0\n7')).toBe(1);
+    expect(typeLabel(wall)).toBe('Ergänzen');
+    expect(typeLabel(chain)).toBe('Ergänzen');
+    expect(typeLabel(task({ type: 'label', figure: { kind: 'diagram', id: 'gelenk', marks: ['sehne', 'muskel'] } }))).toBe('Beschriften');
+    expect(typeLabel(task({}))).toBe('Kurzantwort');
   });
 
   it('sums the points and gives the grade of a practice exam', () => {

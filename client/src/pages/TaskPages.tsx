@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { GRAPHIC_NAME, NO_PICTURES, picturesFor } from '../../../shared/figures.ts';
 import type { LearnTopic, LearnUsage, TaskDocKind, TaskDocRequest, TaskDocument, TaskUsage } from '../../../shared/types.ts';
 import { DocTaskView } from '../components/DocTaskView.tsx';
+import { LearnAreaSwitch, TASKS } from '../components/LearnAreaSwitch.tsx';
 import { Mascot } from '../components/Brand.tsx';
 import { Fold } from '../components/Fold.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -12,7 +14,6 @@ import { ActionSheet, Button, ConfirmSheet, EmptyState, IconButton, Segmented, S
 import { api, ApiError, errorMessage } from '../lib/api.ts';
 import { sound } from '../lib/audio.ts';
 import { haptic } from '../lib/device.ts';
-import { nextMove } from '../lib/transition.ts';
 import { subjectEmoji } from '../lib/learn.ts';
 import { documentMeta, KIND_INFO } from '../lib/taskDocs.ts';
 import { attemptSummary, goalStatus, GOAL_LEVEL, latestAttempt, weakGoals } from '../lib/taskResults.ts';
@@ -38,35 +39,6 @@ import { toast, useUi } from '../store/ui.ts';
 import { deleteTopicWithUndo, withUndo } from '../store/undo.ts';
 
 /** The topics of «Aufgaben» – the second area of the «Lernen» tab. */
-export const TASKS = '/lernen/aufgaben';
-
-/* ---------------------------------------------------------- the two areas */
-
-/** «Karten | Aufgaben» at the top of the «Lernen» tab; the tab opens the area used last. */
-export function LearnAreaSwitch({ area }: { area: 'karten' | 'aufgaben' }) {
-  const navigate = useNavigate();
-  const setLearnArea = useSettings((s) => s.setLearnArea);
-  useEffect(() => {
-    if (useSettings.getState().learnArea !== area) setLearnArea(area);
-  }, [area, setLearnArea]);
-  return (
-    <div className="learn-area">
-      <Segmented
-        label="Bereich"
-        value={area}
-        options={[
-          { value: 'karten', label: 'Karten' },
-          { value: 'aufgaben', label: 'Aufgaben' },
-        ]}
-        onChange={(value) => {
-          haptic(6);
-          if (value !== area) nextMove(value === 'aufgaben' ? 'right' : 'left');
-          navigate(value === 'aufgaben' ? TASKS : '/lernen', { replace: true, viewTransition: true });
-        }}
-      />
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------- hub */
 
@@ -640,6 +612,8 @@ async function startDocument(topic: LearnTopic, choice: DocChoice, goalIds: stri
     topic: { title: topic.title, subject: topic.subject, level: topic.level, goals: topic.goals },
     ...choice,
     goalIds,
+    // This version can show pictures: diagrams to label, charts, number lines …
+    figures: true,
   });
 }
 
@@ -688,6 +662,10 @@ export function NewDocumentPage() {
 
   const allGoals = goalIds.length === topic.goals.length;
   const blocked = !online || (usage !== null && (!usage.available || usage.remaining <= 0));
+  // The pictures that fit the chosen goals – the same ones the server offers to the AI.
+  const offer = goalIds.length > 0 ? picturesFor(topic, goalIds) : NO_PICTURES;
+  // What is special for this topic is named; timeline, table and charts are there for every topic.
+  const pictures = [...offer.diagrams.map((diagram) => diagram.title), ...offer.special.map((kind) => GRAPHIC_NAME[kind])];
   return (
     <Page title="Unterlage erstellen" subtitle={`«${topic.title}»`} back={`/aufgaben/${topic.id}`} className="stack-new">
       <Section title="Was brauchst du?">
@@ -762,6 +740,14 @@ export function NewDocumentPage() {
             </li>
           ))}
         </ul>
+        {goalIds.length > 0 && (
+          <p className="doc-pictures">
+            <span aria-hidden="true">🖼️ </span>
+            {pictures.length > 0
+              ? `Mit Bildern, wo es passt: ${pictures.join(' · ')} – dazu Zeitstrahl, Ablauf, Übersicht, Tabelle oder Diagramm.`
+              : 'Mit Grafiken, wo es passt: Zeitstrahl, Ablauf, Kreislauf, Übersicht, Tabelle oder Diagramm.'}
+          </p>
+        )}
         {usage?.available && (
           <p className={`usage-pill ${usage.remaining <= 2 ? 'is-low' : ''}`}>
             {usage.remaining > 0 ? `Noch ${usage.remaining} von ${usage.limit} Unterlagen diesen Monat` : `Alle ${usage.limit} Unterlagen gebraucht`}
