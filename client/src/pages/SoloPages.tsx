@@ -1,6 +1,7 @@
-import { Suspense, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { balance } from '../../../shared/coins.ts';
+import { hasWebGL } from '../arena/support.ts';
 import { Logo, Mascot } from '../components/Brand.tsx';
 import { CoinPill } from '../components/Coins.tsx';
 import { FamilyRanking } from '../components/FamilyRanking.tsx';
@@ -236,6 +237,8 @@ export function SoloGamePage() {
   const owned = (carId: string) => !rewards.enabled || getCar(carId).price === 0 || wallet.unlocks.includes(`auto:${carId}`);
   const car = owned(carChoice.car) ? getCar(carChoice.car) : CARS[0];
   const best = game ? wallet.best[`${game.id}:${level}`] : undefined;
+  // A game drawn in 3D cannot start on a device without 3D graphics.
+  const blocked = useMemo(() => !!game?.needs3d && !hasWebGL(), [game]);
 
   const finish = useCallback(
     (outcome: SoloResult) => {
@@ -276,7 +279,7 @@ export function SoloGamePage() {
       140,
     );
   };
-  const canPay = coins >= price;
+  const canPay = coins >= price && !blocked;
 
   if (phase === 'play') {
     const Play = game.Play;
@@ -316,7 +319,7 @@ export function SoloGamePage() {
             </Button>
           </div>
         </BottomBar>
-        {!canPay && <p className="notice notice--info solo-broke">Für eine weitere Runde fehlen {price - coins} Münzen – lern ein paar Karten!</p>}
+        {coins < price && <p className="notice notice--info solo-broke">Für eine weitere Runde fehlen {price - coins} Münzen – lern ein paar Karten!</p>}
       </Page>
     );
   }
@@ -394,10 +397,12 @@ export function SoloGamePage() {
         </Fold>
       </Section>
 
+      {blocked && <p className="notice notice--warn">Dieses Gerät kann leider keine 3D-Grafik anzeigen – dieses Spiel läuft hier nicht.</p>}
+
       <BottomBar>
         {rewards.enabled && (
           <p className="solo-price">
-            {player}: {coins} 🪙{!canPay && ` · es fehlen ${price - coins}`}
+            {player}: {coins} 🪙{coins < price && ` · es fehlen ${price - coins}`}
           </p>
         )}
         <Button size="lg" block icon="play" disabled={!canPay} onClick={start}>

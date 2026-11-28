@@ -195,14 +195,14 @@ test('Entdecken zeigt auch die Spiele von «Allein» und der Arena', async ({ pa
   for (const title of ['Zusammen spielen', 'Allein spielen', 'Arena']) {
     await expect(page.getByRole('heading', { name: new RegExp(`^${title}`) })).toBeVisible();
   }
-  await expect(page.locator('a[href^="/allein/"]')).toHaveCount(5);
+  await expect(page.locator('a[href^="/allein/"]')).toHaveCount(6);
   await expect(page.locator('a[href^="/arena/"]')).toHaveCount(8);
   await expectAccessible(page);
 
   // Alone: the games of «Allein» and the Arena, no game for a group.
   const alone = page.getByRole('radio', { name: '1', exact: true });
   await alone.click();
-  await expect(page.getByRole('heading', { name: '14 Spiele gefunden' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '15 Spiele gefunden' })).toBeVisible();
   await expect(page.locator('a[href="/allein/memo"]')).toBeVisible();
   await expect(page.locator('a[href="/arena/piste"]')).toBeVisible();
   await expect(page.locator('a[href="/spiel/bombe"]')).toHaveCount(0);
@@ -230,7 +230,7 @@ test('Jedes Spiel hat eine Startseite mit Weg zurück', async ({ page }) => {
   // Lernen is a section of its own (tab), not a game of the catalogue.
   expect(links).not.toContain('/spiel/spickzettel');
   await expect(page.getByText('Schulstoff spielend repetieren')).toHaveCount(0);
-  await expect(page.locator('.page__subtitle')).toHaveText('31 Spiele – zusammen, allein und in 3D');
+  await expect(page.locator('.page__subtitle')).toHaveText('32 Spiele – zusammen, allein und in 3D');
   await page.setViewportSize({ width: 320, height: 720 });
   for (const href of links) {
     await page.goto(href);

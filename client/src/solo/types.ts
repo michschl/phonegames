@@ -37,5 +37,7 @@ export interface SoloGame {
   rules: Record<SoloLevel, string[]>;
   /** About how long a round takes. */
   duration: string;
+  /** Drawn in 3D (three.js): needs a device that can do that. */
+  needs3d?: boolean;
   Play: LazyExoticComponent<ComponentType<SoloPlayProps>>;
 }
