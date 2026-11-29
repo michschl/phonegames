@@ -5,6 +5,7 @@ import { useAuth } from '../store/auth.ts';
 import { legalReady } from '../legal/operator.ts';
 import { useData } from '../store/data.ts';
 import { clearDocuments } from '../store/documents.ts';
+import { useLock } from './lock.ts';
 import { useLearnDraft } from '../store/learnDraft.ts';
 
 /** Store the signed-in user and start syncing their data. */
@@ -12,6 +13,8 @@ export function signIn(user: PublicUser): void {
   const data = useData.getState();
   if (data.ownerId !== user.id) data.resetFor(user.id);
   useAuth.setState({ user });
+  // Whoever just signed in showed the password or a passkey: the settings are open for a while.
+  useLock.getState().unlock();
   void syncNow();
 }
 
@@ -44,6 +47,7 @@ export async function logout(): Promise<void> {
     /* offline – the server session expires on its own */
   }
   useAuth.setState({ user: null });
+  useLock.getState().lock();
   useData.getState().resetFor(null);
   clearDocuments();
   useLearnDraft.getState().setDraft(null);
@@ -104,6 +108,7 @@ export async function updateProfile(
 export async function deleteAccount(password: string): Promise<void> {
   await api.deleteAccount({ password });
   useAuth.setState({ user: null });
+  useLock.getState().lock();
   useData.getState().resetFor(null);
   clearDocuments();
   useLearnDraft.getState().setDraft(null);

@@ -35,6 +35,9 @@ interface SettingsState {
   topicLevel: string | null;
   /** Lernen: which way the vocabulary of a stack is asked (stack id → direction), «forward» if missing. */
   learnDirection: Record<string, LearnDirection>;
+  /** «Familie» as a group to play with: who sits this one out (ids of family members). */
+  familyAway: string[];
+  setFamilyAway(memberId: string, away: boolean): void;
   setSound(on: boolean): void;
   setHaptics(on: boolean): void;
   setGameSettings(gameId: string, value: unknown): void;
@@ -66,6 +69,9 @@ export const useSettings = create<SettingsState>()(
       learnerNames: [],
       learnCheck: {},
       learnDirection: {},
+      familyAway: [],
+      setFamilyAway: (memberId, away) =>
+        set((s) => ({ familyAway: away ? [...new Set([...(s.familyAway ?? []), memberId])] : (s.familyAway ?? []).filter((id) => id !== memberId) })),
       learnArea: 'karten',
       playArea: 'zusammen',
       topicLevel: null,

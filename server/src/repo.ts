@@ -7,6 +7,7 @@ import { cleanRewards, cleanWallet, mergeWallet } from '../../shared/coins.ts';
 import { LIMITS } from '../../shared/types.ts';
 import type {
   CoinWallet,
+  FamilyMember,
   RewardSettings,
   TaskDocument,
   LearnTopic,
@@ -781,8 +782,24 @@ export function syncUserData(db: Database, userId: string, incoming: SyncPayload
       }
     }
 
+    const family = new Map(getFamily(db, userId).map((member) => [member.id, member]));
+    const upsertMember = db.prepare(
+      `INSERT INTO family_members (user_id, id, data, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, id) DO UPDATE SET
+         data = excluded.data, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted`,
+    );
+    for (const raw of incoming.family ?? []) {
+      const member = { ...raw, updatedAt: clamp(raw.updatedAt) };
+      const known = family.get(member.id);
+      if (!shouldReplace(known, member)) continue;
+      if (!known && !member.deleted && [...family.values()].filter((m) => !m.deleted).length >= LIMITS.family) continue;
+      family.set(member.id, member);
+      const data: FamilyData = { name: member.name, avatar: member.avatar, color: member.color, dailyMax: member.dailyMax ?? null };
+      upsertMember.run(userId, member.id, JSON.stringify(data), member.createdAt, member.updatedAt, member.deleted ? 1 : 0);
+    }
+
     const cutoff = now - TOMBSTONE_TTL_MS;
-    for (const table of ['library', 'player_groups', 'learn_stacks', 'learn_progress', 'learn_topics', 'coin_wallets']) {
+    for (const table of ['library', 'player_groups', 'learn_stacks', 'learn_progress', 'learn_topics', 'coin_wallets', 'family_members']) {
       db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND deleted = 1 AND updated_at < ?`).run(userId, cutoff);
     }
   });
@@ -795,7 +812,24 @@ export function syncUserData(db: Database, userId: string, incoming: SyncPayload
     topics: getTopics(db, userId),
     wallets: getWallets(db, userId),
     rewards: getRewards(db, userId),
+    family: getFamily(db, userId),
   };
+}
+
+type FamilyData = Pick<FamilyMember, 'name' | 'avatar' | 'color' | 'dailyMax'>;
+
+/** The people of the family, in the order they were added. */
+export function getFamily(db: Database, userId: string): FamilyMember[] {
+  const rows = db
+    .prepare('SELECT id, data, created_at, updated_at, deleted FROM family_members WHERE user_id = ? ORDER BY created_at, id')
+    .all(userId) as { id: string; data: string; created_at: number; updated_at: number; deleted: number }[];
+  return rows.map((row) => ({
+    id: row.id,
+    ...(JSON.parse(row.data) as FamilyData),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deleted: row.deleted === 1,
+  }));
 }
 
 export function getWallets(db: Database, userId: string): CoinWallet[] {

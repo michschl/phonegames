@@ -248,11 +248,19 @@ export function PrivacyText() {
             Ergebnisse (Vorname, Datum, Punkte pro Aufgabe). Antworten und Notizen beim Lösen in der App bleiben auf dem Gerät.
           </li>
           <li>
+            <strong>Familie:</strong> die Personen, die du in den Einstellungen erfasst – Vorname, gewähltes Bild und Farbe sowie
+            eine eigene Tagesgrenze für Münzen. Für die Übersicht pro Person zählt die App, was an einem Tag gemacht wurde: gelernte
+            und gewusste Karten, gelöste Aufgabenblätter mit ihren Punkten, Runden in «Allein spielen» und in der Arena sowie
+            gemeinsame Spiele – nur die Zahlen der letzten sechs Wochen, keine Inhalte und keine Uhrzeiten. Sichtbar ist das
+            einzig im Konto, zu dem die Familie gehört.
+          </li>
+          <li>
             <strong>Belohnungen, «Allein spielen», Arena und Ranglisten:</strong> pro Vorname der Münzstand mit einem kurzen
             Verlauf, eingelöste Autos und Ausrüstungen, Rekorde und Bestwerte der Allein- und Arena-Spiele, die Punkte, Siege und
             Zahl der Runden aus den gemeinsamen Spielen (für die Familien-Rangliste) sowie die Einstellungen der Belohnungen (auch,
             ob die Arena angezeigt wird). Damit sich die Zähler mehrerer Geräte richtig zusammenzählen, steht bei ihnen eine
-            zufällig erzeugte Kennung des Geräts – keine Gerätenummer. Ein Code wird nur als Prüfwert (Hash) gespeichert.
+            zufällig erzeugte Kennung des Geräts – keine Gerätenummer. Der PIN, der die Einstellungen schützt, wird nur als
+            Prüfwert (Hash) gespeichert.
           </li>
           <li>
             <strong>Fotos und Stichworte für Lernstapel und Themen:</strong> Der Server leitet sie zur Auswertung an die KI von
@@ -341,7 +349,8 @@ export function PrivacyText() {
       <Section title="9. Kinder">
         <p>
           Kinder und Jugendliche nutzen phonegames über das Konto einer erwachsenen Person. Diese entscheidet, welche Namen sie
-          für Mitspielende und Lernende erfasst – ein Vorname genügt – und ob Münzen und die Arena eingeschaltet sind.
+          für Familie, Mitspielende und Lernende erfasst – ein Vorname genügt – und ob Münzen und die Arena eingeschaltet sind.
+          Die Einstellungen mit der Übersicht pro Person sind mit Passkey, PIN oder dem Passwort des Kontos geschützt.
         </p>
       </Section>
 

@@ -160,6 +160,65 @@ export const passkeyRoutes: FastifyPluginAsync<{ rateLimit: boolean; webauthn: W
     };
   });
 
+  /* ------------------------------------ confirm (signed in: open the settings) */
+
+  /*
+   * The app locks its settings (family, coins, account) on the device, so children do not change them.
+   * A passkey opens them: the same ceremony as signing in, but for the account that is signed in.
+   */
+  const CONFIRM = 'confirm:';
+
+  app.post('/confirm/options', { preHandler: app.requireAuth, config: limit(60) }, async (request) => {
+    const { rpID } = config();
+    const user = request.user!;
+    const passkeys = listPasskeys(app.db, user.id);
+    if (passkeys.length === 0) throw new HttpError(409, 'no_passkey', 'Für dieses Konto ist kein Passkey eingerichtet.');
+    const options = await generateAuthenticationOptions({
+      rpID,
+      userVerification: 'required',
+      timeout: TIMEOUT_MS,
+      allowCredentials: passkeys.map((p) => ({ id: p.id, transports: p.transports as AuthenticatorTransport[] })),
+    });
+    challenges.add(options.challenge, CONFIRM + user.id);
+    return options;
+  });
+
+  app.post('/confirm/verify', { preHandler: app.requireAuth, config: limit(30) }, async (request, reply) => {
+    const { rpID, origins } = config();
+    const user = request.user!;
+    const body = passkeyResponseSchema.parse(request.body);
+    const response = body.response as unknown as AuthenticationResponseJSON;
+    const rejected = new HttpError(403, 'passkey_invalid', 'Der Passkey konnte nicht bestätigt werden. Bitte versuche es nochmals.');
+
+    const passkey = findPasskey(app.db, response.id);
+    // A passkey of another account opens nothing here.
+    if (!passkey || passkey.userId !== user.id) throw rejected;
+
+    let verification;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response,
+        expectedChallenge: (challenge) => challenges.take(challenge, CONFIRM + user.id),
+        expectedOrigin: origins,
+        expectedRPID: rpID,
+        credential: {
+          id: passkey.id,
+          publicKey: passkey.publicKey,
+          counter: passkey.counter,
+          transports: passkey.transports as AuthenticatorTransport[],
+        },
+        requireUserVerification: true,
+      });
+    } catch (error) {
+      request.log.warn({ err: error }, 'passkey confirmation rejected');
+      throw rejected;
+    }
+    if (!verification.verified) throw rejected;
+
+    markPasskeyUsed(app.db, passkey.id, verification.authenticationInfo.newCounter);
+    return reply.status(204).send();
+  });
+
   /* ------------------------------------------------------------- sign in */
 
   app.post('/login/options', { config: limit(60) }, async () => {

@@ -156,7 +156,9 @@ export function Lueckentext({
       }
     }
     const wrong = page.filter((card) => state[card.id] === 'wrong');
-    for (const card of wrong) recordAnswer(stack.id, learner.name, card.id, false);
+    for (const card of wrong) recordAnswer(stack.id, learner.name, card.id, false, false);
+    // Every gap counts as a card learned today, known or not.
+    useData.getState().logActivity(learner.name, { cards: page.length, known: page.length - wrong.length });
     setResults((r) => [...r, ...page.map((card) => ({ card, right: state[card.id] !== 'wrong' }))]);
     setChecked(state);
     if (wrong.length === 0) {

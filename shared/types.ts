@@ -84,6 +84,41 @@ export interface PlayerGroup {
   deleted: boolean;
 }
 
+/* --------------------------------------------------------------- Familie */
+
+/**
+ * A person of the family, set up in «Einstellungen». Kartenkasten, coins, records and results hang on the
+ * name – the same name is the same person everywhere in the app (see lib/learners.ts).
+ */
+export interface FamilyMember {
+  id: string;
+  name: string;
+  /** Emoji shown as the avatar, or empty – then the initials. */
+  avatar: string;
+  color: string;
+  /** Own limit of coins from learning per day (0 = no limit), or null: as set in «Belohnungen». */
+  dailyMax: number | null;
+  createdAt: number;
+  updatedAt: number;
+  deleted: boolean;
+}
+
+/** What a person did on one day. */
+export interface DayActivity {
+  /** Cards answered while learning, and how many of them were known. */
+  cards: number;
+  known: number;
+  /** Tests, task sheets and practice exams solved, with the points reached and possible. */
+  docs: number;
+  points: number;
+  maxPoints: number;
+  /** Rounds of «Allein spielen» and of the «Arena». */
+  solo: number;
+  arena: number;
+  /** Games played together. */
+  games: number;
+}
+
 /* ------------------------------------------------------------ Lernstapel */
 
 /**
@@ -225,6 +260,8 @@ export interface SyncPayload {
   wallets?: CoinWallet[];
   /** «Belohnungen»: coins on or off, how many and what things cost. Null = never set. */
   rewards?: RewardSettings | null;
+  /** The people of the family (set up in «Einstellungen») – older app versions send none. */
+  family?: FamilyMember[];
 }
 
 /* ------------------------------------------------------ coins («Belohnungen») */
@@ -261,15 +298,23 @@ export interface CoinWallet {
    * device (key → device → count) like the coins. Older wallets have none.
    */
   tally?: Record<string, Record<string, number>>;
+  /**
+   * What the person did per day (local date YYYY-MM-DD → device → counts, see DayActivity) – the newest
+   * LIMITS.activityDays days, counted per device like the coins. Older wallets have none.
+   */
+  activity?: Record<string, Record<string, Partial<DayActivity>>>;
   updatedAt: number;
   deleted: boolean;
 }
 
-/** «Belohnungen» – set by parents (optionally behind a code), the same on every device. */
+/** «Belohnungen» – set by parents in the protected settings, the same on every device. */
 export interface RewardSettings {
   /** Coins on: learning earns coins, a round of «Allein spielen» costs coins. */
   enabled: boolean;
-  /** Hash of the code that protects these settings, or empty. Not a password – a lock for children. */
+  /**
+   * Hash of the PIN that opens «Einstellungen» (once only «Belohnungen»), or empty. Not a password – a
+   * lock for children, checked on the device so it also works offline.
+   */
   codeHash: string;
   codeSalt: string;
   /** Coins per card known in the Kartenkasten or gap filled in the Lückentext. */
@@ -497,4 +542,8 @@ export const LIMITS = {
   walletBest: 60,
   walletTally: 80,
   coinReason: 80,
+  /** People of the family. */
+  family: 12,
+  /** Days of activity kept per person – six weeks. */
+  activityDays: 42,
 } as const;

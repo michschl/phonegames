@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openDatabase } from '../src/db.ts';
-import { addTally, balance, cleanWallet, earnedSince, mergeWallet, tallyOf } from '../../shared/coins.ts';
-import type { CoinWallet, RewardSettings, SyncResponse } from '../../shared/types.ts';
+import { activityOn, addActivity, addTally, balance, cleanWallet, earnedSince, mergeWallet, tallyOf } from '../../shared/coins.ts';
+import { LIMITS, type CoinWallet, type FamilyMember, type RewardSettings, type SyncResponse } from '../../shared/types.ts';
 
 const HEADERS = { 'x-requested-with': 'phonegames' };
 const T = Date.now() - 60_000;
@@ -115,6 +115,63 @@ describe('coins of «Belohnungen»', () => {
     // Older apps send neither.
     const old = await sync({});
     expect(old.wallets).toHaveLength(1);
+  });
+
+  it('counts what a person did per day and device, so two phones never lose an answer', async () => {
+    const phone = addActivity(addActivity(wallet(), 'phone', '2026-11-28', { cards: 10, known: 7 }, T), 'phone', '2026-11-28', { cards: 2, known: 2, solo: 1 }, T + 1);
+    const tablet = addActivity(wallet(), 'tablet', '2026-11-28', { cards: 5, known: 1, docs: 1, points: 8, maxPoints: 10 }, T);
+    const merged = mergeWallet(phone, tablet);
+    expect(activityOn(merged, '2026-11-28')).toEqual({ cards: 17, known: 10, docs: 1, points: 8, maxPoints: 10, solo: 1, arena: 0, games: 0 });
+    expect(activityOn(merged, '2026-11-27').cards).toBe(0);
+    expect(mergeWallet(merged, tablet)).toEqual(merged);
+    // Nothing to count changes nothing; wallets of older versions have no days.
+    expect(addActivity(phone, 'phone', '2026-11-28', { cards: 0 }, T + 9)).toBe(phone);
+    expect(activityOn(mergeWallet(wallet(), wallet({ updatedAt: T + 1 })), '2026-11-28').cards).toBe(0);
+
+    // Only the newest days are kept, and what a device sends is cleaned.
+    let long = wallet();
+    for (let day = 1; day <= 60; day++) long = addActivity(long, 'phone', `2026-${day <= 30 ? '09' : '10'}-${String(((day - 1) % 30) + 1).padStart(2, '0')}`, { cards: 1 }, T + day);
+    expect(Object.keys(long.activity!)).toHaveLength(LIMITS.activityDays);
+    expect(Object.keys(long.activity!).sort()[0]).toBe('2026-09-19');
+    const dirty = cleanWallet({ ...wallet(), activity: { '2026-11-28': { phone: { cards: 3.9, known: -2, hack: 5 } }, gestern: { phone: { cards: 1 } } } } as unknown as CoinWallet);
+    expect(dirty.activity).toEqual({ '2026-11-28': { phone: { cards: 3 } } });
+
+    const res = await sync({ wallets: [phone] });
+    const again = await sync({ wallets: [tablet] });
+    expect(activityOn(res.wallets![0], '2026-11-28').cards).toBe(12);
+    expect(activityOn(again.wallets![0], '2026-11-28')).toMatchObject({ cards: 17, docs: 1, points: 8 });
+  });
+
+  it('keeps the family on the server: the newer state of a person wins, a removed person stays removed', async () => {
+    const member = (patch: Partial<FamilyMember> = {}): FamilyMember => ({
+      id: 'member-lea',
+      name: 'Lea',
+      avatar: '🦊',
+      color: '#ff4fa3',
+      dailyMax: null,
+      createdAt: T,
+      updatedAt: T,
+      deleted: false,
+      ...patch,
+    });
+    const first = await sync({ family: [member(), member({ id: 'member-tim', name: 'Tim', avatar: '', createdAt: T + 1 })] });
+    expect(first.family!.map((m) => m.name)).toEqual(['Lea', 'Tim']);
+    // An older state does not overwrite, a newer one does.
+    await sync({ family: [member({ dailyMax: 20, updatedAt: T - 5 })] });
+    const newer = await sync({ family: [member({ dailyMax: 30, color: '#2ec5ff', updatedAt: T + 5 })] });
+    expect(newer.family!.find((m) => m.id === 'member-lea')).toMatchObject({ dailyMax: 30, color: '#2ec5ff', avatar: '🦊' });
+    const removed = await sync({ family: [member({ id: 'member-tim', name: 'Tim', deleted: true, updatedAt: T + 9 })] });
+    expect(removed.family!.find((m) => m.id === 'member-tim')!.deleted).toBe(true);
+    // Older apps send no family and lose none; the export lists who is there.
+    expect((await sync({})).family).toHaveLength(2);
+    const exported = await app.inject({ method: 'GET', url: '/api/account/export', headers: { ...HEADERS, cookie } });
+    expect(exported.json().family.map((m: FamilyMember) => m.name)).toEqual(['Lea']);
+    // No more people than a family has.
+    const crowd = Array.from({ length: LIMITS.family + 3 }, (_, i) => member({ id: `member-x${i}`, name: `Kind ${i}`, createdAt: T + 20 + i }));
+    expect((await sync({ family: crowd })).family!.filter((m) => !m.deleted)).toHaveLength(LIMITS.family);
+    // Nonsense is refused.
+    const bad = await app.inject({ method: 'POST', url: '/api/sync', headers: { ...HEADERS, cookie }, payload: { library: [], groups: [], family: [member({ color: 'rot' })] } });
+    expect(bad.statusCode).toBe(400);
   });
 
   it('confirms the password for a forgotten code', async () => {

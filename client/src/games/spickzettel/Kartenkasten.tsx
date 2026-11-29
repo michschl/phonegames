@@ -24,7 +24,7 @@ import {
 } from '../../lib/learn.ts';
 import { sameName } from '../../lib/learners.ts';
 import { normalize, shuffle } from '../../lib/util.ts';
-import { useData, useRewards, useGroups, useProgress } from '../../store/data.ts';
+import { useData, useRewards, usePlayGroups, useProgress } from '../../store/data.ts';
 import { useLearnDirection, useLearners, useStreak } from '../../store/learners.ts';
 import { Actions, GameShell, Headline, Stage } from '../shared/GameShell.tsx';
 import { PlayerPicker } from '../shared/players.tsx';
@@ -81,7 +81,7 @@ export function Kartenkasten({
   const tiles = useKastenTiles(stack.id);
   const streak = useStreak(learner?.name);
   const learners = useLearners(stack.id);
-  const groups = useGroups();
+  const groups = usePlayGroups();
   const direction = useLearnDirection(stack.id);
 
   const [queue, setQueue] = useState<AskedCard[]>([]);

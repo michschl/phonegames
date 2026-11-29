@@ -144,7 +144,7 @@ export function Schaetzrunde({
     });
     // Far off: the card goes back to box 1 of that person's Kartenkasten.
     const off = results.filter((r) => r.verdict === 'off').map((r) => players.find((p) => p.id === r.playerId)!);
-    for (const player of off) recordAnswer(stack.id, player.name, card.id, false);
+    for (const player of off) recordAnswer(stack.id, player.name, card.id, false, false);
     if (off.length > 0) setMissed((m) => [...m, { card, names: off.map((p) => p.name) }]);
     if (results.some((r) => r.verdict === 'exact')) {
       sound.reveal();

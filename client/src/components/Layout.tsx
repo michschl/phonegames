@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Icon, type IconName } from './Icon.tsx';
 import { haptic } from '../lib/device.ts';
+import { prepareConfirm } from '../lib/passkeys.ts';
 import { nextMove } from '../lib/transition.ts';
 import { useData } from '../store/data.ts';
 import { useDueTotal } from '../store/learners.ts';
@@ -26,7 +27,7 @@ export function areaOf(pathname: string): 'spiele' | 'lernen' | 'entdecken' | 'g
   if (/^\/(lernen|stapel|aufgaben|s)(\/|$)/.test(pathname)) return 'lernen';
   if (pathname.startsWith('/entdecken')) return 'entdecken';
   if (pathname.startsWith('/gruppen')) return 'gruppen';
-  if (/^\/(konto|belohnungen|abo|bedingungen|impressum|agb|datenschutz)(\/|$)/.test(pathname)) return 'konto';
+  if (/^\/(konto|familie|belohnungen|abo|bedingungen|impressum|agb|datenschutz)(\/|$)/.test(pathname)) return 'konto';
   return 'spiele';
 }
 
@@ -110,6 +111,8 @@ export function TabBar() {
           end={tab.to === '/'}
           aria-label={tab.to === '/lernen' && due > 0 ? `${tab.label}, ${due} ${due === 1 ? 'Karte' : 'Karten'} fällig` : undefined}
           className="tabbar__item"
+          // The settings open with a passkey: its options are loaded before the tap ends (see lib/passkeys.ts).
+          onPointerDown={tab.to === '/konto' ? prepareConfirm : undefined}
           onClick={() => {
             haptic(6);
             // The page comes from the side of its tab.

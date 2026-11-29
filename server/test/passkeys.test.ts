@@ -52,6 +52,34 @@ async function signInWith(authenticator: SoftAuthenticator, origin?: string) {
 }
 
 describe('passkeys', () => {
+  it('confirms the signed-in account with one of its passkeys (to open the settings)', async () => {
+    const { cookie } = await signUp();
+    const authenticator = new SoftAuthenticator();
+    // Without a passkey there is nothing to confirm with.
+    expect((await post('/api/passkeys/confirm/options', {}, cookie)).statusCode).toBe(409);
+    expect((await post('/api/passkeys/confirm/options', {})).statusCode).toBe(401);
+    await addPasskey(cookie, authenticator);
+
+    const options = await post('/api/passkeys/confirm/options', {}, cookie);
+    expect(options.statusCode).toBe(200);
+    expect(options.json()).toMatchObject({ userVerification: 'required', allowCredentials: [{ id: authenticator.id }] });
+    const response = authenticator.signIn(options.json());
+    expect((await post('/api/passkeys/confirm/verify', { response }, cookie)).statusCode).toBe(204);
+    // A challenge counts once.
+    expect((await post('/api/passkeys/confirm/verify', { response }, cookie)).statusCode).toBe(403);
+
+    // A challenge of the sign-in page does not confirm, and neither does the passkey of another account.
+    const login = await post('/api/passkeys/login/options', {});
+    expect((await post('/api/passkeys/confirm/verify', { response: authenticator.signIn(login.json()) }, cookie)).statusCode).toBe(403);
+    const other = await signUp('tim@example.ch');
+    const foreign = new SoftAuthenticator();
+    await addPasskey(other.cookie, foreign);
+    const again = await post('/api/passkeys/confirm/options', {}, cookie);
+    expect((await post('/api/passkeys/confirm/verify', { response: foreign.signIn(again.json()) }, cookie)).statusCode).toBe(403);
+    // Confirming signs nobody in.
+    expect((await post('/api/passkeys/confirm/verify', { response: authenticator.signIn(again.json()) })).statusCode).toBe(401);
+  });
+
   it('tells the client whether passkeys are available', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/auth/options' });
     expect(res.json()).toMatchObject({ passkeys: { rpID: 'localhost' } });

@@ -1,4 +1,4 @@
-import { LIMITS, type CoinEvent, type CoinWallet, type RewardSettings } from './types.ts';
+import { LIMITS, type CoinEvent, type CoinWallet, type DayActivity, type RewardSettings } from './types.ts';
 
 /*
  * Coins of «Belohnungen»: earned by learning, spent on rounds of «Allein spielen». Shared by app and
@@ -52,12 +52,62 @@ export function tallyOf(wallet: Pick<CoinWallet, 'tally'> | undefined, key: stri
   return sum(wallet?.tally?.[key] ?? {});
 }
 
+/* --------------------------------------------------------------- activity */
+
+export const ACTIVITY_KEYS = ['cards', 'known', 'docs', 'points', 'maxPoints', 'solo', 'arena', 'games'] as const satisfies readonly (keyof DayActivity)[];
+
+export const NO_ACTIVITY: DayActivity = { cards: 0, known: 0, docs: 0, points: 0, maxPoints: 0, solo: 0, arena: 0, games: 0 };
+
+type Activity = NonNullable<CoinWallet['activity']>;
+
+/** The newest days only – a day is its local date, so the keys sort by time. */
+function latestDays(activity: Activity): Activity {
+  const days = Object.keys(activity).sort();
+  return days.length <= LIMITS.activityDays ? activity : Object.fromEntries(days.slice(-LIMITS.activityDays).map((day) => [day, activity[day]!]));
+}
+
+function mergeActivity(a: CoinWallet['activity'], b: CoinWallet['activity']): Activity {
+  const result: Activity = { ...(a ?? {}) };
+  for (const [day, devices] of Object.entries(b ?? {})) {
+    const merged = { ...(result[day] ?? {}) };
+    for (const [device, counts] of Object.entries(devices)) merged[device] = maxPerKey(merged[device] ?? {}, counts as Record<string, number>);
+    result[day] = merged;
+  }
+  return latestDays(result);
+}
+
+/** What the person did on a day, over all devices. */
+export function activityOn(wallet: Pick<CoinWallet, 'activity'> | undefined, day: string): DayActivity {
+  const total = { ...NO_ACTIVITY };
+  for (const counts of Object.values(wallet?.activity?.[day] ?? {})) {
+    for (const key of ACTIVITY_KEYS) total[key] += counts[key] ?? 0;
+  }
+  return total;
+}
+
+/** Counts something the person did on `day`, on this device. */
+export function addActivity(wallet: CoinWallet, device: string, day: string, add: Partial<DayActivity>, now: number): CoinWallet {
+  const before = wallet.activity?.[day]?.[device] ?? {};
+  const counts: Partial<DayActivity> = { ...before };
+  let changed = false;
+  for (const key of ACTIVITY_KEYS) {
+    const value = Math.round(add[key] ?? 0);
+    if (value <= 0) continue;
+    counts[key] = (before[key] ?? 0) + value;
+    changed = true;
+  }
+  if (!changed) return wallet;
+  const activity = latestDays({ ...(wallet.activity ?? {}), [day]: { ...(wallet.activity?.[day] ?? {}), [device]: counts } });
+  return { ...wallet, activity, updatedAt: Math.max(wallet.updatedAt + 1, now), deleted: false };
+}
+
 /** Both states of a wallet together: no coin, purchase or record gets lost. */
 export function mergeWallet(a: CoinWallet | undefined, b: CoinWallet): CoinWallet {
   if (!a) return b;
   const newer = b.updatedAt >= a.updatedAt ? b : a;
   return {
     tally: mergeTally(a.tally, b.tally),
+    activity: mergeActivity(a.activity, b.activity),
     id: a.id,
     learner: newer.learner,
     earned: maxPerKey(a.earned, b.earned),
@@ -82,6 +132,26 @@ function counts(value: unknown, max: number): Record<string, number> {
   return result;
 }
 
+function cleanActivity(raw: unknown): Activity {
+  const result: Activity = {};
+  if (!raw || typeof raw !== 'object') return result;
+  for (const [day, devices] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !devices || typeof devices !== 'object') continue;
+    const clean: Record<string, Partial<DayActivity>> = {};
+    for (const [device, values] of Object.entries(devices as Record<string, unknown>).slice(0, LIMITS.walletDevices)) {
+      if (device.length > 64 || !values || typeof values !== 'object') continue;
+      const entry: Partial<DayActivity> = {};
+      for (const key of ACTIVITY_KEYS) {
+        const value = count((values as Record<string, unknown>)[key]);
+        if (value > 0) entry[key] = value;
+      }
+      clean[device] = entry;
+    }
+    result[day] = clean;
+  }
+  return latestDays(result);
+}
+
 /** A wallet as received from a device, made safe (sizes, numbers). */
 export function cleanWallet(raw: CoinWallet): CoinWallet {
   const history = Array.isArray(raw.history) ? raw.history : [];
@@ -103,6 +173,7 @@ export function cleanWallet(raw: CoinWallet): CoinWallet {
         .slice(0, LIMITS.walletTally)
         .map(([key, value]) => [key, counts(value, LIMITS.walletDevices)]),
     ),
+    activity: cleanActivity(raw.activity),
     updatedAt: time(raw.updatedAt),
     deleted: raw.deleted === true,
   };
@@ -127,7 +198,7 @@ export function cleanRewards(raw: RewardSettings): RewardSettings {
 
 /** A new, empty wallet. */
 export function emptyWallet(id: string, learner: string, now: number): CoinWallet {
-  return { id, learner, earned: {}, spent: {}, history: [], unlocks: [], best: {}, tally: {}, updatedAt: now, deleted: false };
+  return { id, learner, earned: {}, spent: {}, history: [], unlocks: [], best: {}, tally: {}, activity: {}, updatedAt: now, deleted: false };
 }
 
 /** Adds coins (positive) or takes them (negative) on this device, with an entry in the history. */

@@ -164,7 +164,7 @@ Bilder der Spiele – zusammen rund 4 MB). Navigationen fallen offline auf
 
 ### Synchronisation
 
-Die Nutzerdaten (Spieleliste, Spielgruppen, Lernstapel und Lernstand, Themen, Münzen und Einstellungen der
+Die Nutzerdaten (Spieleliste, Spielgruppen, Familie, Lernstapel und Lernstand, Themen, Münzen und Einstellungen der
 Belohnungen) werden **zuerst lokal** gespeichert (Zustand + `localStorage`)
 und im Hintergrund mit dem Server abgeglichen ([`client/src/lib/sync.ts`](../client/src/lib/sync.ts)):
 
@@ -200,6 +200,7 @@ nicht synchronisiert.
 | Einladungscodes | Vergleich in konstanter Zeit (SHA-256 + `timingSafeEqual`), geprüft **vor** der E-Mail-Prüfung – ohne gültigen Code lässt sich nicht herausfinden, ob ein Konto existiert |
 | Brute Force | Rate-Limit auf Registrierung, Anmeldung, Passwort- und Kontoänderungen; konstante Antwortzeit bei unbekannten E-Mails |
 | Passwortänderung | Meldet alle anderen Geräte ab. E-Mail-Änderung und Kontolöschung erfordern das aktuelle Passwort |
+| Einstellungen | «Konto» (Familie, Profil, Abo, Schutz, App, Daten), «Belohnungen» und die Seiten der Familie sind auf dem Gerät gesperrt und öffnen sich mit Passkey, PIN oder dem Passwort des Kontos – eine Kindersicherung, siehe [Familie und geschützte Einstellungen](#familie-und-geschützte-einstellungen) |
 | HTTP-Header | Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy, Permissions-Policy, HSTS (Caddy) |
 | Eingaben | Validierung aller Requests mit Zod (Längen, Formate, Anzahl Gruppen/Personen) |
 | Container | Läuft als unprivilegierter Benutzer `node`; nur Caddy ist von aussen erreichbar |
@@ -207,9 +208,10 @@ nicht synchronisiert.
 ### Datenschutz
 
 Gespeichert werden nur Name, E-Mail, Passwort-Hash, Avatar, Passkeys (öffentlicher Schlüssel), Version und Zeitpunkt
-der Zustimmung, die Spieleliste, die Spielgruppen (Vornamen der Mitspielenden), die Lernstapel und der Lernstand pro
-Person, Themen mit Unterlagen und Ergebnissen sowie pro Vorname eine Brieftasche (Münzen, Gekauftes, Rekorde aus
-«Allein» und Arena, Punkte, Siege und Partien der Gemeinschaftsspiele) und die Einstellungen der Belohnungen. Es gibt
+der Zustimmung, die Spieleliste, die Spielgruppen (Vornamen der Mitspielenden), die Familie (Vorname, Bild, Farbe,
+eigene Tagesgrenze), die Lernstapel und der Lernstand pro Person, Themen mit Unterlagen und Ergebnissen sowie pro
+Vorname eine Brieftasche (Münzen, Gekauftes, Rekorde aus «Allein» und Arena, Punkte, Siege und Partien der
+Gemeinschaftsspiele, Zähler der Aktivität pro Tag für sechs Wochen) und die Einstellungen der Belohnungen. Es gibt
 keine Tracker und keine externen Requests aus dem Browser (Schriften sind eingebettet). Fotos für Lernstapel und
 Themen reicht der Server an die Infomaniak AI Tools weiter (Rechenzentren in der Schweiz); sie werden weder gespeichert
 noch protokolliert, nur die erkannten Karten bzw. Lernziele bleiben. Nutzer können ihre Daten als JSON exportieren und
@@ -243,8 +245,9 @@ aktiv. Mit einem Infomaniak-VPS liegen die Daten in der Schweiz.
 | `learn_topics` | `user_id`, `id`, `data` (JSON: Titel, Fach, Stufe, Prüfungsdatum, Lernziele mit Kernstoff, Notizen, Quelle), `created_at`, `updated_at`, `deleted` – synchronisiert wie die Stapel |
 | `learn_documents` | `user_id`, `id`, `topic_id`, `kind` (`quiz`/`tasks`/`exam`), `status` (`pending`/`ready`/`failed`), `data` (JSON: Titel, Anleitung, Dauer, Schwierigkeit, Aufgaben mit Musterlösungen, Ergebnisse), Zeitstempel – nicht im Sync, sondern über `/api/tasks/documents` |
 | `task_usage` | `user_id`, `month`, `count` – Monatslimit der Unterlagen |
-| `coin_wallets` | `user_id`, `id` (aus dem Namen), `data` (JSON: Name, Münzen verdient/ausgegeben **pro Gerät**, letzte 40 Buchungen, Gekauftes, Rekorde, Punkte/Siege/Partien der Gemeinschaftsspiele pro Gerät), `updated_at`, `deleted` |
-| `reward_settings` | `user_id`, `data` (JSON: Münzen an/aus, Hash des Codes, Münzen pro Karte/Punkt, Tageslimit, Preis pro Runde, Arena sichtbar), `updated_at` |
+| `coin_wallets` | `user_id`, `id` (aus dem Namen), `data` (JSON: Name, Münzen verdient/ausgegeben **pro Gerät**, letzte 40 Buchungen, Gekauftes, Rekorde, Punkte/Siege/Partien der Gemeinschaftsspiele pro Gerät, Aktivität pro Tag und Gerät für 42 Tage), `updated_at`, `deleted` |
+| `reward_settings` | `user_id`, `data` (JSON: Münzen an/aus, Hash des PINs der Einstellungen, Münzen pro Karte/Punkt, Tageslimit, Preis pro Runde, Arena sichtbar), `updated_at` |
+| `family_members` | `user_id`, `id`, `data` (JSON: Name, Bild, Farbe, eigene Tagesgrenze oder `null`), `created_at`, `updated_at`, `deleted` – synchronisiert wie die Gruppen, höchstens 12 Personen |
 | `learn_shares` | `id` (zufällig, 128 Bit), `owner_id`, `stack_id` (ein Link pro Stapel), `data` (JSON: Kopie der Karten ohne Lernstand), `imports`, `signups`, Zeitstempel |
 
 Migrationen stehen in [`server/src/db.ts`](../server/src/db.ts) und laufen beim Start automatisch. Neue
@@ -269,6 +272,8 @@ Alle Antworten sind JSON. Fehler haben die Form `{ "error": "code", "message": "
 | `POST /api/passkeys/register/options` | ✅ | – | WebAuthn-Optionen zum Einrichten |
 | `POST /api/passkeys/register/verify` | ✅ | `{ response }` | `201 { passkey, user }` |
 | `DELETE /api/passkeys/:id` | ✅ | – | `{ user, remaining }` |
+| `POST /api/passkeys/confirm/options` | ✅ | – | WebAuthn-Optionen, um mit einem Passkey des Kontos zu bestätigen (öffnet die Einstellungen) · `409 no_passkey` |
+| `POST /api/passkeys/confirm/verify` | ✅ | `{ response }` | `204` · `403 passkey_invalid` (auch für den Passkey eines anderen Kontos) |
 | `GET /api/auth/me` | ✅ | – | `{ user }` – fragt Stripe, wenn das Abojahr abgelaufen ist |
 | `POST /api/billing/checkout` | ✅ | – | `{ url }` der Zahlungsseite von Stripe (beim ersten Mal mit 7 Tagen gratis) · `409 free_plan` / `already_subscribed` |
 | `POST /api/billing/confirm` | ✅ | `{ sessionId }` | `{ user, confirmed }` – nach der Zahlungsseite · `403 checkout_foreign` |
@@ -277,10 +282,10 @@ Alle Antworten sind JSON. Fehler haben die Form `{ "error": "code", "message": "
 | `PATCH /api/account` | ✅ | `{ name?, avatar?, color?, email?, password?, passkeyHintDismissed? }` | `{ user }` |
 | `POST /api/account/password` | ✅ | `{ currentPassword, newPassword }` | `204` |
 | `POST /api/account/terms` | ✅ | `{ version }` | `{ user }` – Zustimmung zu Nutzungsbedingungen und Datenschutzerklärung (`shared/legal.ts`) |
-| `POST /api/account/check-password` | ✅ | `{ password }` | `204` · `403 invalid_password` – setzt einen vergessenen Code von «Belohnungen» zurück |
+| `POST /api/account/check-password` | ✅ | `{ password }` | `204` · `403 invalid_password` – öffnet die Einstellungen ohne Passkey und PIN |
 | `DELETE /api/account` | ✅ | `{ password }` | `204` |
 | `GET /api/account/export` | ✅ | – | JSON-Datei mit allen Daten |
-| `POST /api/sync` | ✅ | `{ library, groups, stacks, progress, topics, wallets, rewards }` (ältere Apps ohne die neueren Felder gehen auch) | `{ library, groups, stacks, progress, topics, wallets, rewards, serverTime }` |
+| `POST /api/sync` | ✅ | `{ library, groups, stacks, progress, topics, wallets, rewards, family }` (ältere Apps ohne die neueren Felder gehen auch) | `{ library, groups, stacks, progress, topics, wallets, rewards, family, serverTime }` |
 | `GET /api/learn/usage` | ✅ | – | `{ available, used, limit, remaining, resetsOn, maxPhotos }` |
 | `GET /api/shares/mine` | ✅ | – | `{ shares: LearnShareInfo[] }` |
 | `POST /api/shares` | ✅ | `{ stackId, title, subject, languages, cards, suggestedModes }` | `{ share }` – legt den Link an oder aktualisiert die Karten dahinter |
@@ -571,9 +576,60 @@ schlecht in Karten fassen lässt.
   Münzen an sind.
 - **Ausgeben:** Eine Runde kostet `pricePerRound` (`spendCoins`), Autos im Rennen 30/60/120 (`unlock`). Mit
   Münzen aus ist alles frei.
-- **Einstellungen** (`RewardSettings`, letzte Änderung gewinnt) gelten auf allen Geräten. Der Code ist eine
-  Kindersicherung, kein Passwort: gespeichert als Hash mit Salz (`lib/rewards.ts`), geprüft im Gerät (auch offline),
-  geöffnet für 10 Minuten. Wer ihn vergessen hat, entfernt ihn mit dem Passwort des Kontos.
+- **Einstellungen** (`RewardSettings`, letzte Änderung gewinnt) gelten auf allen Geräten. «Belohnungen» gehört zu den
+  geschützten Einstellungen; der frühere Code der Belohnungen ist heute deren PIN (dieselben Felder `codeHash` und
+  `codeSalt`) – siehe nächster Abschnitt. Eine Person der Familie kann eine eigene Tagesgrenze haben
+  (`FamilyMember.dailyMax`, sonst gilt `dailyMax` der Belohnungen).
+
+## Familie und geschützte Einstellungen
+
+- **Familie** (`FamilyMember` in [`shared/types.ts`](../shared/types.ts), `store/data.ts`): Personen mit Name, Bild
+  (Emoji) und Farbe, erfasst unter «Konto» (Seitentitel «Einstellungen»; der Tab behält den kurzen Namen, weil
+  «Einstellungen» auf einem schmalen Handy keinen Platz hat). Synchronisiert wie die Gruppen (neuere Version gewinnt,
+  Grabstein beim Entfernen). Am **Namen** hängen Kartenkasten, Brieftasche, Rekorde und Ergebnisse – wie überall in
+  der App ist derselbe Name dieselbe Person. Darum lässt sich der Name nicht ändern; wer aus der Familie entfernt wird,
+  behält seine Daten und bekommt sie zurück, wenn der Name wieder dazukommt. Schon bekannte Namen (Konto, wer lernt,
+  wer Münzen hat) werden beim Erfassen vorgeschlagen (`suggestMembers` in [`lib/family.ts`](../client/src/lib/family.ts)).
+- **Bei den Spielen – als Gruppe:** «Familie» ist eine Gruppe, die nicht gespeichert wird (`FAMILY_GROUP_ID`,
+  `familyGroup`): Sie besteht immer aus den Personen der Familie und steht in der Gruppenwahl zuvorderst
+  (`usePlayGroups`, `useGroup`). Statt des Spieler-Editors zeigt sie die Personen als Chips; ein Tipp lässt jemanden
+  aussetzen (`settings.familyAway`, pro Gerät). Fehlen Personen für ein Spiel, legt der grosse Knopf eine Gruppe
+  «Familie & Gäste» an, die mit den Mitspielenden der Familie beginnt.
+- **Einzeln:** In jeder anderen Gruppe bietet der Spieler-Editor die Personen der Familie an, die noch fehlen – ein
+  Tipp fügt eine hinzu, «Alle» alle (`FamilyAdd` in `components/FamilyRoster.tsx`); sie kommen mit ihrer Farbe.
+  «Wer lernt?» und «Wer spielt?» (Allein, Arena, Aufgaben) bieten die Familie ebenfalls an (`collectLearners`); mit
+  einer Familie wird die Person, der das Konto gehört, nur noch angeboten, wenn sie dazugehört. Das Bild einer
+  Person erscheint überall, wo ihr Name als Avatar steht (`familyAvatar` in `Avatar`).
+- **Aktivität:** Was eine Person an einem Tag gemacht hat, zählt ihre Brieftasche pro Gerät
+  (`CoinWallet.activity[Tag][Gerät]`, `addActivity`/`activityOn` in [`shared/coins.ts`](../shared/coins.ts)): gelernte
+  und gewusste Karten (Kartenkasten pro Antwort, Lückentext pro Lücke), gelöste Unterlagen mit Punkten, Runden in
+  «Allein» und Arena, gemeinsame Spiele (ein Spielbildschirm, der mindestens eine Minute offen war). Zusammengeführt
+  wird wie bei den Münzen pro Gerät mit dem grösseren Zähler; behalten werden 42 Tage. Die Zähler laufen auch, wenn
+  die Münzen aus sind.
+- **Seite pro Person** (`/familie/:id`, `pages/FamilyPages.tsx`, Logik getestet in
+  [`lib/insights.ts`](../client/src/lib/insights.ts)): vier Kennzahlen der letzten 7 Tage, «Karten pro Tag» der
+  letzten 14 Tage (eine Säule pro Tag, ein Punkt für anderes; ein Tipp zeigt den Tag in Worten, «Tag für Tag» die
+  Liste), Lernfortschritt pro Stapel (Fächer, «sitzen» = Fach 4 und 5, fällig, zuletzt gelernt), Ergebnisse von Tests
+  und Aufgaben (die Unterlagen der Themen werden dafür nachgeladen), Abzeichen (`badges`), Rekorde, gemeinsame Spiele
+  und die Münzen: Stand, heute verdient, geben oder abziehen (auch ein freier Betrag), eigene Tagesgrenze, Verlauf.
+- **Schutz** ([`lib/lock.ts`](../client/src/lib/lock.ts), `components/SettingsLock.tsx`): `/konto`, `/belohnungen`
+  und `/familie/…` liegen in `<Protected>`. Geöffnet wird in dieser Reihenfolge: **Passkey**, wenn das Konto einen
+  hat und der Browser Passkeys kann – der Dialog erscheint beim Betreten von selbst –, sonst **PIN** (4–8 Ziffern, als
+  Hash mit Salz in `RewardSettings`, auf dem Gerät geprüft, also auch offline; nach fünf falschen Versuchen wächst
+  die Wartezeit von 30 Sekunden bis 15 Minuten), sonst das **Passwort des Kontos** (`/api/account/check-password`,
+  braucht Internet); die anderen Wege stehen als Links darunter. Offen bleiben die Einstellungen 10 Minuten (jede
+  Seite und jeder Tipp darin verlängert), sie schliessen nach einer Minute im Hintergrund, mit «Jetzt sperren», beim
+  Abmelden und wenn die App geschlossen wird (`sessionStorage`: neu laden sperrt nicht). Nach dem Anmelden sind sie
+  offen – wer sich eben angemeldet hat, hat Passwort oder Passkey gezeigt.
+- **Passkey bestätigen:** Der Server prüft wie beim Anmelden, aber für das angemeldete Konto
+  (`/api/passkeys/confirm/*`, eigene Challenge pro Konto, nur dessen Passkeys). Die Optionen werden schon beim
+  Antippen des Tabs geladen, damit Safari den Dialog noch als Teil des Tipps gelten lässt. Ohne Internet fragt die
+  App den Passkey nur auf dem Gerät ab (`confirmOnDevice`): Das Gerät antwortet erst nach Face ID, Fingerabdruck oder
+  Gerätecode und nennt das Konto, zu dem der Passkey gehört – für eine Kindersicherung genügt das; Anmelden geht immer
+  über den Server.
+- **Grenze:** Die Sperre hält Kinder am Gerät von den Einstellungen fern. Sie ist keine zweite Anmeldung: Die Sitzung
+  des Geräts bleibt gültig, der Server verlangt für Sync und Konto weiterhin nur das Sitzungs-Cookie. Ein Passkey
+  lässt sich auch mit dem Code des Geräts bestätigen – kennt ein Kind diesen, schützt ein PIN besser.
 
 ## Arena (3D-Spiele ab 13) und Familien-Rangliste
 

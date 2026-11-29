@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Fold } from '../components/Fold.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Mascot } from '../components/Brand.tsx';
@@ -12,7 +12,9 @@ import { sound } from '../lib/audio.ts';
 import { haptic } from '../lib/device.ts';
 import { launch } from '../lib/launch.ts';
 import { breakableName } from '../lib/util.ts';
-import { useData, useGroup, useGroups, useLibraryIds } from '../store/data.ts';
+import { FamilyRoster } from '../components/FamilyRoster.tsx';
+import { FAMILY_GROUP_ID, familyGroup } from '../lib/family.ts';
+import { useData, useGroup, useLibraryIds, usePlayGroups } from '../store/data.ts';
 import { useGameSettings, useSettings } from '../store/settings.ts';
 import { toast } from '../store/ui.ts';
 import { GroupPicker } from './GroupsPage.tsx';
@@ -21,7 +23,7 @@ import { endSession, startSession } from '../games/shared/results.ts';
 
 /** Pick the group to preselect: one asked for (?gruppe=…), the last used for this game, else the first one. */
 export function useSelectedGroup(gameId: string) {
-  const groups = useGroups();
+  const groups = usePlayGroups();
   const [params] = useSearchParams();
   const lastGroupId = useSettings((s) => s.lastGroupByGame[gameId]);
   const setLastGroup = useSettings((s) => s.setLastGroup);
@@ -74,11 +76,14 @@ export function GroupSection({
       {selectedId ? (
         <>
           <GroupPicker selectedId={selectedId} onSelect={onSelect} />
-          {group && <PlayerEditor group={group} />}
+          {selectedId === FAMILY_GROUP_ID ? <FamilyRoster /> : group && <PlayerEditor group={group} />}
         </>
       ) : (
         <div className="setup-nogroup">
-          <p>Wer spielt mit? Erstelle eine Gruppe und füge die Namen hinzu.</p>
+          <p>
+            Wer spielt mit? Erstelle eine Gruppe und füge die Namen hinzu – oder erfasse die Familie in den <Link to="/konto">Einstellungen</Link>, dann ist
+            sie bei jedem Spiel dabei.
+          </p>
           <Button
             icon="plus"
             onClick={() => {
@@ -101,7 +106,11 @@ export function GroupSection({
 export function useAddMissing(groupId: string | undefined, select: (id: string) => void): () => void {
   const createGroup = useData((s) => s.createGroup);
   return () => {
-    if (!groupId) select(createGroup({ name: 'Meine Runde' }).id);
+    if (groupId === FAMILY_GROUP_ID) {
+      // The family is who it is: more people play in a group of their own that starts with the family.
+      const family = familyGroup(Object.values(useData.getState().family ?? {}), useSettings.getState().familyAway);
+      select(createGroup({ name: 'Familie & Gäste', people: family?.players ?? [] }).id);
+    } else if (!groupId) select(createGroup({ name: 'Meine Runde' }).id);
     // After the render that shows the field of a new group.
     window.setTimeout(() => {
       const input = document.querySelector<HTMLInputElement>('.setup .player-editor__input');
@@ -223,6 +232,9 @@ function GameSetup({ game }: { game: GameDefinition }) {
   );
 }
 
+/** A game screen open for at least this long counts as a game played. */
+const PLAYED_MS = 60_000;
+
 /** While a game is open: no tab bar, sound kept awake and released afterwards (no lingering iOS media session). */
 export function usePlayScreen(): void {
   useEffect(() => {
@@ -256,6 +268,16 @@ export function GamePlayPage() {
   const players = useMemo(() => group?.players ?? [], [group?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   usePlayScreen();
+
+  // Whoever sat at a game for a while has played it today (for the family overview in the settings).
+  useEffect(() => {
+    if (!game) return;
+    const opened = Date.now();
+    return () => {
+      if (Date.now() - opened < PLAYED_MS) return;
+      for (const player of players) useData.getState().logActivity(player.name, { games: 1 });
+    };
+  }, [game?.id, players]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Points per person: the game reports them, leaving the game adds them to the family totals.
   useEffect(() => {

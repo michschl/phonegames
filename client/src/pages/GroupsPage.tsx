@@ -7,11 +7,13 @@ import { PlayerEditor } from '../components/PlayerEditor.tsx';
 import { ActionSheet, AvatarStack, Button, ConfirmSheet, EmptyState, IconButton } from '../components/ui.tsx';
 import { haptic } from '../lib/device.ts';
 import { GROUP_EMOJIS } from '../lib/util.ts';
-import { useData, useGroup, useGroups } from '../store/data.ts';
+import { FAMILY_GROUP_ID } from '../lib/family.ts';
+import { useData, useFamily, useGroup, useGroups, usePlayGroups } from '../store/data.ts';
 import { deleteGroupWithUndo } from '../store/undo.ts';
 
 export function GroupsPage() {
   const groups = useGroups();
+  const family = useFamily();
   const createGroup = useData((s) => s.createGroup);
   const navigate = useNavigate();
   const [menu, setMenu] = useState<PlayerGroup | null>(null);
@@ -34,12 +36,27 @@ export function GroupsPage() {
         )
       }
     >
+      {/* The family is a group of its own, kept in the settings – it is there for every game. */}
+      <Link to="/konto" className={`group-card family-card${family.length > 0 ? '' : ' family-card--empty'}`} viewTransition>
+        <span className="group-card__emoji" aria-hidden="true">
+          🏡
+        </span>
+        <span className="group-card__body">
+          <span className="group-card__name">Familie</span>
+          <span className="group-card__count">
+            {family.length > 0
+              ? `${family.length} ${family.length === 1 ? 'Person' : 'Personen'} · in den Einstellungen`
+              : 'In den Einstellungen erfassen – dann ist sie bei jedem Spiel dabei'}
+          </span>
+        </span>
+        {family.length > 0 ? <AvatarStack players={family} max={3} /> : <Icon name="next" size={18} />}
+      </Link>
       {groups.length === 0 ? (
         <EmptyState
           mascot="happy"
           emoji="👯"
           title="Noch keine Gruppe"
-          text="Erstelle eine Gruppe mit allen, die mitspielen – zum Beispiel «WG», «Familie» oder «Skiweekend»."
+          text="Erstelle eine Gruppe mit allen, die mitspielen – zum Beispiel «WG», «Freunde» oder «Skiweekend»."
           action={
             <Button size="lg" icon="plus" onClick={create}>
               Gruppe erstellen
@@ -185,7 +202,8 @@ export function GroupEditPage() {
 
 /** Horizontal group picker used on the game setup screen. */
 export function GroupPicker({ selectedId, onSelect }: { selectedId: string | undefined; onSelect: (id: string) => void }) {
-  const groups = useGroups();
+  // «Familie» comes first – the people set up in the settings.
+  const groups = usePlayGroups();
   const createGroup = useData((s) => s.createGroup);
   return (
     <div className="group-picker" role="radiogroup" aria-label="Spielgruppe wählen">
@@ -197,6 +215,7 @@ export function GroupPicker({ selectedId, onSelect }: { selectedId: string | und
           aria-checked={group.id === selectedId}
           className={`group-pill ${group.id === selectedId ? 'is-active' : ''}`}
           style={{ '--c': group.players[0]?.color ?? '#8b5cf6' } as CSSProperties}
+          data-family={group.id === FAMILY_GROUP_ID || undefined}
           onClick={() => {
             haptic(6);
             onSelect(group.id);

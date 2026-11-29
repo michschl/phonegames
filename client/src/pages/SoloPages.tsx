@@ -244,6 +244,7 @@ export function SoloGamePage() {
     (outcome: SoloResult) => {
       if (!game) return;
       const record = recordBest(player, `${game.id}:${level}`, outcome.score);
+      useData.getState().logActivity(player, { solo: 1 });
       setResult({ ...outcome, record });
       setPhase('result');
       if (record || outcome.stars >= 3) {

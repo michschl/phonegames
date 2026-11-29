@@ -116,7 +116,7 @@ export function Duell({
       return;
     }
     // Wrong: the card goes back to box 1 of this person's Kartenkasten.
-    recordAnswer(stack.id, player.name, round.card.id, false);
+    recordAnswer(stack.id, player.name, round.card.id, false, false);
     setMissed((list) => (list.some((c) => c.id === round.card.id) ? list : [...list, round.card]));
     sound.wrong();
     haptic([30, 40, 30]);

@@ -81,6 +81,22 @@ export async function endGame(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/los$|\/lernen\/[^/]+\/(kasten|luecke)/);
 }
 
+/** «Einstellungen» → «Familie»: adds a person (the settings must be open). */
+export async function addMember(page: Page, name: string, emoji?: string): Promise<void> {
+  await page.getByRole('button', { name: 'Person hinzufügen' }).click();
+  const sheet = page.locator('.sheet');
+  await sheet.getByLabel('Name', { exact: true }).fill(name);
+  if (emoji) await sheet.getByRole('radio', { name: emoji }).click();
+  await sheet.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await expect(page.locator('.family-row', { hasText: name })).toBeVisible();
+}
+
+/** Locks the settings as if the app had been closed: the next visit asks for passkey, PIN or password. */
+export async function lockSettings(page: Page): Promise<void> {
+  await page.evaluate(() => window.sessionStorage.removeItem('phonegames-settings-open'));
+  await page.reload();
+}
+
 /** WCAG 2.2 AA via axe-core – no findings allowed. */
 export async function expectAccessible(page: Page): Promise<void> {
   // Entrance animations fade in – measured halfway, colours look paler than they are.

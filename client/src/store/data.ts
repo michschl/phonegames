@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { mergeRecords, pruneTombstones } from '../../../shared/sync.ts';
-import { addTally, balance, bookCoins, DEFAULT_REWARDS, earnedSince, emptyWallet, mergeWallet } from '../../../shared/coins.ts';
+import { addActivity, addTally, balance, bookCoins, DEFAULT_REWARDS, earnedSince, emptyWallet, mergeWallet } from '../../../shared/coins.ts';
 import {
   LIMITS,
   type CoinWallet,
+  type DayActivity,
+  type FamilyMember,
   type RewardSettings,
   type LearnCard,
   type LearnProgress,
@@ -19,7 +21,9 @@ import {
 import { addLearningDay, kastenStatus, localDay, nextProgress, progressId } from '../lib/learn.ts';
 import { createId, nextColor, pickRandom, GROUP_EMOJIS } from '../lib/util.ts';
 import { deviceId } from '../lib/device.ts';
+import { FAMILY_GROUP_ID, familyGroup, familyList, findMember, memberNameError } from '../lib/family.ts';
 import { learnerId } from '../lib/learners.ts';
+import { useSettings } from './settings.ts';
 
 /** A stack as edited by the user – ids are added when saving. */
 export interface StackInput {
@@ -60,6 +64,8 @@ interface DataState {
   wallets: Record<string, CoinWallet>;
   /** Settings of «Belohnungen» – null until someone changes them. */
   rewards: RewardSettings | null;
+  /** The people of the family, set up in «Einstellungen». */
+  family: Record<string, FamilyMember>;
   /** Incremented on every local change. */
   revision: number;
   /** Revision that was last confirmed by the server. */
@@ -68,10 +74,12 @@ interface DataState {
 
   addGame(gameId: string): void;
   removeGame(gameId: string): void;
-  createGroup(input?: { name?: string; emoji?: string; players?: string[] }): PlayerGroup;
+  /** `people` come with their colour (members of the family), `players` are names only. */
+  createGroup(input?: { name?: string; emoji?: string; players?: string[]; people?: Pick<Player, 'name' | 'color'>[] }): PlayerGroup;
   updateGroup(id: string, patch: Partial<Pick<PlayerGroup, 'name' | 'emoji' | 'players'>>): void;
   deleteGroup(id: string): void;
-  addPlayer(groupId: string, name: string): Player | null;
+  /** `color`: the person's own colour (a member of the family), else the next free one. */
+  addPlayer(groupId: string, name: string, color?: string): Player | null;
   removePlayer(groupId: string, playerId: string): void;
   /** Creates a stack, or replaces the stack with `id`. */
   saveStack(input: StackInput, id?: string): LearnStack;
@@ -84,8 +92,19 @@ interface DataState {
   restoreGroup(group: PlayerGroup): void;
   restoreStack(stack: LearnStack, progress: LearnProgress[]): void;
   restorePlayer(groupId: string, player: Player, index: number): void;
-  /** Moves a card in the person's Kartenkasten after an answer. */
-  recordAnswer(stackId: string, player: string, cardId: string, correct: boolean): void;
+  /**
+   * Moves a card in the person's Kartenkasten after an answer. `counted`: the answer also counts as a card
+   * learned today (not where only the cards not known are recorded, e.g. after a duel).
+   */
+  recordAnswer(stackId: string, player: string, cardId: string, correct: boolean, counted?: boolean): void;
+  /** Counts what a person did today – cards, tasks, rounds – for the family overview. */
+  logActivity(learner: string, add: Partial<DayActivity>): void;
+  /** Adds a person to the family; null when the name is taken or the family is full. */
+  addMember(input: { name: string; avatar?: string; color?: string }): FamilyMember | null;
+  updateMember(id: string, patch: Partial<Pick<FamilyMember, 'avatar' | 'color' | 'dailyMax'>>): void;
+  /** Takes a person out of the family. Their Kartenkasten, coins and records stay with the name. */
+  removeMember(id: string): void;
+  restoreMember(member: FamilyMember): void;
   /**
    * Adds a person to «Wer lernt?» of a stack: an empty Kartenkasten, synchronised – so the name shows on
    * every device, together with what the person learns. Also brings back someone removed from the stack.
@@ -125,6 +144,7 @@ const empty = {
   topics: {} as Record<string, LearnTopic>,
   wallets: {} as Record<string, CoinWallet>,
   rewards: null as RewardSettings | null,
+  family: {} as Record<string, FamilyMember>,
   revision: 0,
   syncedRevision: 0,
   lastSyncAt: null as number | null,
@@ -169,6 +189,9 @@ export const useData = create<DataState>()(
       createGroup(input = {}) {
         const now = stamp();
         const players: Player[] = [];
+        for (const person of (input.people ?? []).slice(0, LIMITS.playersPerGroup)) {
+          if (person.name.trim()) players.push({ ...makePlayer(person.name, []), color: person.color });
+        }
         for (const name of input.players ?? []) {
           if (name.trim()) players.push(makePlayer(name, players.map((p) => p.color)));
         }
@@ -204,7 +227,7 @@ export const useData = create<DataState>()(
         }));
       },
 
-      addPlayer(groupId, name) {
+      addPlayer(groupId, name, color) {
         const group = get().groups[groupId];
         const trimmed = name.trim();
         if (!group || !trimmed || group.players.length >= LIMITS.playersPerGroup) return null;
@@ -212,6 +235,7 @@ export const useData = create<DataState>()(
           trimmed,
           group.players.map((p) => p.color),
         );
+        if (color) player.color = color;
         get().updateGroup(groupId, { players: [...group.players, player] });
         return player;
       },
@@ -264,7 +288,8 @@ export const useData = create<DataState>()(
         }));
       },
 
-      recordAnswer(stackId, player, cardId, correct) {
+      recordAnswer(stackId, player, cardId, correct, counted = true) {
+        if (counted) get().logActivity(player, { cards: 1, known: correct ? 1 : 0 });
         const id = progressId(stackId, player);
         const current = get().progress[id];
         const entry: LearnProgress = {
@@ -401,6 +426,50 @@ export const useData = create<DataState>()(
         }));
       },
 
+      logActivity(learner, add) {
+        const name = learner.trim();
+        if (!name) return;
+        const id = learnerId(name);
+        const wallet = get().wallets?.[id] ?? emptyWallet(id, name, stamp());
+        const next = addActivity(wallet, deviceId(), localDay(), add, stamp());
+        if (next === wallet) return;
+        set((s) => ({ wallets: { ...s.wallets, [id]: next }, revision: s.revision + 1 }));
+      },
+
+      addMember(input) {
+        const members = Object.values(get().family ?? {});
+        if (memberNameError(members, input.name)) return null;
+        const now = stamp();
+        const member: FamilyMember = {
+          id: createId(),
+          name: input.name.trim().slice(0, LIMITS.nameMax),
+          avatar: input.avatar ?? '',
+          color: input.color ?? nextColor(familyList(members).map((m) => m.color)),
+          dailyMax: null,
+          createdAt: now,
+          updatedAt: now,
+          deleted: false,
+        };
+        set((s) => ({ family: { ...(s.family ?? {}), [member.id]: member }, revision: s.revision + 1 }));
+        return member;
+      },
+
+      updateMember(id, patch) {
+        const member = get().family?.[id];
+        if (!member || member.deleted) return;
+        set((s) => ({ family: { ...s.family, [id]: { ...member, ...patch, updatedAt: stamp() } }, revision: s.revision + 1 }));
+      },
+
+      removeMember(id) {
+        const member = get().family?.[id];
+        if (!member || member.deleted) return;
+        set((s) => ({ family: { ...s.family, [id]: { ...member, deleted: true, updatedAt: stamp() } }, revision: s.revision + 1 }));
+      },
+
+      restoreMember(member) {
+        set((s) => ({ family: { ...(s.family ?? {}), [member.id]: { ...member, deleted: false, updatedAt: stamp() } }, revision: s.revision + 1 }));
+      },
+
       earnCoins(learner, amount, reason) {
         const rewards = get().rewards;
         if (!rewards?.enabled || amount <= 0 || !learner.trim()) return 0;
@@ -408,7 +477,9 @@ export const useData = create<DataState>()(
         const wallet = get().wallets?.[id] ?? emptyWallet(id, learner.trim(), stamp());
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const left = rewards.dailyMax > 0 ? Math.max(0, rewards.dailyMax - earnedSince(wallet, today.getTime())) : amount;
+        // A person of the family can have a limit of their own.
+        const dailyMax = findMember(Object.values(get().family ?? {}), learner)?.dailyMax ?? rewards.dailyMax;
+        const left = dailyMax > 0 ? Math.max(0, dailyMax - earnedSince(wallet, today.getTime())) : amount;
         const credit = Math.min(Math.round(amount), left);
         if (credit <= 0) return 0;
         const next = bookCoins(wallet, deviceId(), { id: createId(), at: stamp(), amount: credit, reason: reason.slice(0, LIMITS.coinReason) });
@@ -492,6 +563,7 @@ export const useData = create<DataState>()(
           stacks: pruneTombstones(mergeRecords(s.stacks, payload.stacks ?? [], (x) => x.id)),
           progress: pruneTombstones(mergeRecords(s.progress, payload.progress ?? [], (x) => x.id)),
           topics: pruneTombstones(mergeRecords(s.topics ?? {}, payload.topics ?? [], (x) => x.id)),
+          family: pruneTombstones(mergeRecords(s.family ?? {}, payload.family ?? [], (x) => x.id)),
           syncedRevision: Math.max(s.syncedRevision, sentRevision),
           lastSyncAt: Date.now(),
         }));
@@ -513,6 +585,7 @@ export const useData = create<DataState>()(
         topics: s.topics,
         wallets: s.wallets,
         rewards: s.rewards,
+        family: s.family,
         revision: s.revision,
         syncedRevision: s.syncedRevision,
         lastSyncAt: s.lastSyncAt,
@@ -547,11 +620,41 @@ export function useGroups(): PlayerGroup[] {
   );
 }
 
+/** A stored group – or «Familie», the people of the family who play along on this device. */
 export function useGroup(id: string | undefined): PlayerGroup | undefined {
-  return useData((s) => {
+  const stored = useData((s) => {
     const group = id ? s.groups[id] : undefined;
     return group && !group.deleted ? group : undefined;
   });
+  const family = useFamilyGroup();
+  return id === FAMILY_GROUP_ID ? family : stored;
+}
+
+/** The people of the family, in the order they were added. */
+export function useFamily(): FamilyMember[] {
+  const family = useData((s) => s.family);
+  return useMemo(() => familyList(Object.values(family ?? {})), [family]);
+}
+
+export function useMember(id: string | null | undefined): FamilyMember | undefined {
+  return useData((s) => {
+    const member = id ? s.family?.[id] : undefined;
+    return member && !member.deleted ? member : undefined;
+  });
+}
+
+/** The family as a group to play with (see familyGroup) – undefined while nobody is in the family. */
+export function useFamilyGroup(): PlayerGroup | undefined {
+  const family = useData((s) => s.family);
+  const away = useSettings((s) => s.familyAway);
+  return useMemo(() => familyGroup(Object.values(family ?? {}), away), [family, away]);
+}
+
+/** The groups to choose from when a game starts: «Familie» first, then the stored groups. */
+export function usePlayGroups(): PlayerGroup[] {
+  const groups = useGroups();
+  const family = useFamilyGroup();
+  return useMemo(() => (family ? [family, ...groups] : groups), [family, groups]);
 }
 
 export function useStacks(): LearnStack[] {

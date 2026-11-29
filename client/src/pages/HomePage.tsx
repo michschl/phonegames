@@ -10,7 +10,7 @@ import { confetti } from '../lib/confetti.ts';
 import { haptic, isStandalone } from '../lib/device.ts';
 import { promptInstall, usePwa } from '../lib/pwa.ts';
 import { useAuth } from '../store/auth.ts';
-import { useData, useGroup, useGroups, useLibraryIds } from '../store/data.ts';
+import { useData, useGroup, usePlayGroups, useLibraryIds } from '../store/data.ts';
 import { useSettings } from '../store/settings.ts';
 import { toast } from '../store/ui.ts';
 
@@ -28,7 +28,8 @@ function greeting(): string {
 export function HomePage() {
   const user = useAuth((s) => s.user)!;
   const ids = useLibraryIds();
-  const groups = useGroups();
+  // With «Familie» – who has set up the family needs no hint to create a group.
+  const groups = usePlayGroups();
   const addGame = useData((s) => s.addGame);
   const lastPlayed = useSettings((s) => s.lastPlayed);
   const lastGroup = useGroup(lastPlayed?.groupId);

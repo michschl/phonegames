@@ -10,6 +10,7 @@ import { useSettings } from './settings.ts';
 export function useLearners(stackId?: string | null): Player[] {
   const progress = useData((s) => s.progress);
   const groups = useData((s) => s.groups);
+  const family = useData((s) => s.family);
   const self = useAuth((s) => s.user?.name);
   const extra = useSettings((s) => s.learnerNames);
   const learnGroupId = useSettings((s) => s.lastGroupByGame.spickzettel);
@@ -19,11 +20,12 @@ export function useLearners(stackId?: string | null): Player[] {
         stackId,
         progress: Object.values(progress),
         groups: Object.values(groups),
+        family: Object.values(family ?? {}),
         learnGroupId,
         self,
         extra,
       }),
-    [stackId, progress, groups, learnGroupId, self, extra],
+    [stackId, progress, groups, family, learnGroupId, self, extra],
   );
 }
 
