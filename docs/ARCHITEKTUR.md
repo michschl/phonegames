@@ -180,7 +180,8 @@ und im Hintergrund mit dem Server abgeglichen ([`client/src/lib/sync.ts`](../cli
   Karten im Editor, Entwürfe und Spiele in «Meine Spiele» verschwinden sofort; der Hinweis bietet einige Sekunden
   lang «Rückgängig». Wiederherstellen schreibt einen neueren Zeitstempel (`restoreStack`, `restoreGroup`,
   `restorePlayer`), damit der Datensatz auch auf anderen Geräten zurückkommt. Stapel und Gruppen lassen sich in der
-  Liste über «⋯» und auf ihrer Seite oben rechts löschen – nicht nur ganz unten.
+  Liste über «⋯» und auf ihrer Seite oben rechts löschen – nicht nur ganz unten; Gruppen ausserdem beim Spielstart
+  mit «Löschen» neben «Spielgruppe» (die Familie nicht, sie wird in den Einstellungen geführt).
 
 Die Datenmengen sind klein (Gruppen mit Namen, Karten als Text), deshalb wird immer der komplette Stand übertragen –
 das ist einfach und robust. Die Unterlagen von «Aufgaben» sind grösser und laufen nicht über den Sync, sondern über
