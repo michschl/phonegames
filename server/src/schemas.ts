@@ -164,6 +164,17 @@ const learnTopicSchema = z.object({
   deleted: z.boolean(),
 });
 
+const familyMemberSchema = z.object({
+  id,
+  name: nameSchema,
+  avatar: z.string().max(16),
+  color: hexColor,
+  dailyMax: z.number().int().min(0).max(1000).nullable().default(null),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  deleted: z.boolean(),
+});
+
 export const syncSchema = z.object({
   library: z.array(libraryItemSchema).max(LIMITS.library * 2),
   groups: z.array(groupSchema).max(LIMITS.groups * 2),
@@ -183,6 +194,7 @@ export const syncSchema = z.object({
         unlocks: z.array(z.string().max(40)).max(LIMITS.walletUnlocks * 2),
         best: z.record(z.string().max(40), z.number()),
         tally: z.record(z.string().max(40), z.record(z.string().max(64), z.number())).optional(),
+        activity: z.record(z.string().max(10), z.record(z.string().max(64), z.record(z.string().max(12), z.number()))).optional(),
         updatedAt: timestamp,
         deleted: z.boolean(),
       }),
@@ -203,6 +215,8 @@ export const syncSchema = z.object({
     })
     .nullable()
     .default(null),
+  // Older app versions know no family.
+  family: z.array(familyMemberSchema).max(LIMITS.family * 4).default([]),
 });
 
 /* ---------------------------------------------------------------- passkeys */

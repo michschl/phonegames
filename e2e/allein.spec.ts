@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createStack, expectAccessible, register, startLearning } from './helpers.ts';
+import { createStack, expectAccessible, lockSettings, register, startLearning } from './helpers.ts';
 
 /** Memo-Blitz: reads the open cards during the preview, then finds every pair at the first try. */
 async function solveMemo(page: Page): Promise<void> {
@@ -56,7 +56,7 @@ test('Allein spielen: Bereich im Tab «Spiele», Memo-Blitz mit Rekord, Spiele w
   }
 });
 
-test('Belohnungen: Münzen ein, mit Code schützen, fürs Lernen verdienen und für Spiele ausgeben', async ({ page }) => {
+test('Belohnungen: Münzen ein, mit PIN schützen, fürs Lernen verdienen und für Spiele ausgeben', async ({ page }) => {
   await register(page, 'Lea');
   await page.locator('.tabbar a', { hasText: 'Konto' }).click();
   await page.getByRole('link', { name: /Belohnungen/ }).click();
@@ -67,17 +67,20 @@ test('Belohnungen: Münzen ein, mit Code schützen, fürs Lernen verdienen und f
   await expect(page.getByRole('group', { name: 'Eine Runde «Allein spielen»' })).toContainText('4 Münzen');
   await expectAccessible(page);
 
-  // A code: the settings are locked, a wrong code does not open them.
-  await page.getByRole('button', { name: /Mit Code schützen/ }).click();
-  await page.getByLabel('Neuer Code').fill('2468');
-  await page.getByLabel('Code wiederholen').fill('2468');
-  await page.getByRole('button', { name: 'Code speichern' }).click();
-  await page.getByRole('button', { name: 'Wieder sperren' }).click();
-  await expect(page.getByText('Mit Code geschützt')).toBeVisible();
-  await page.getByLabel('Code').fill('1111');
+  // A PIN for the settings: locked, a wrong PIN does not open them – «Belohnungen» included.
+  await page.goto('/konto');
+  await page.getByRole('button', { name: /PIN festlegen/ }).click();
+  await page.getByLabel('Neuer PIN').fill('2468');
+  await page.getByLabel('PIN wiederholen').fill('2468');
+  await page.getByRole('button', { name: 'PIN speichern' }).click();
+  await page.getByRole('button', { name: /Jetzt sperren/ }).click();
+  await expect(page.getByText('Geschützt', { exact: true })).toBeVisible();
+  await page.goto('/belohnungen');
+  await expect(page.getByRole('heading', { name: 'Kontostand' })).toBeHidden();
+  await page.getByLabel('PIN', { exact: true }).fill('1111');
   await page.getByRole('button', { name: 'Öffnen' }).click();
-  await expect(page.getByText('Der Code stimmt nicht.')).toBeVisible();
-  await page.getByLabel('Code').fill('2468');
+  await expect(page.getByText('Der PIN stimmt nicht.')).toBeVisible();
+  await page.getByLabel('PIN', { exact: true }).fill('2468');
   await page.getByRole('button', { name: 'Öffnen' }).click();
   await expect(page.getByRole('heading', { name: 'Kontostand' })).toBeVisible();
 
@@ -95,9 +98,10 @@ test('Belohnungen: Münzen ein, mit Code schützen, fürs Lernen verdienen und f
   }
   await expect(page.getByText('+3 Münzen für Lea')).toBeVisible();
 
-  // Parents give some more – after leaving, the settings are locked again.
+  // Parents give some more – the app was closed meanwhile, so the settings ask for the PIN again.
   await page.goto('/belohnungen');
-  await page.getByLabel('Code').fill('2468');
+  await lockSettings(page);
+  await page.getByLabel('PIN', { exact: true }).fill('2468');
   await page.getByRole('button', { name: 'Öffnen' }).click();
   await page.getByRole('button', { name: 'Münzen für Lea ändern' }).click();
   await page.locator('.sheet').getByRole('button', { name: '+5', exact: true }).click();

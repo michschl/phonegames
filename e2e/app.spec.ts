@@ -33,7 +33,7 @@ test('Tabs und Seiten sind zugänglich und scrollen nie seitlich', async ({ page
     ['/lernen', 'Lernen'],
     ['/entdecken', 'Entdecken'],
     ['/gruppen', 'Spielgruppen'],
-    ['/konto', 'Konto'],
+    ['/konto', 'Einstellungen'],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toHaveText(heading);

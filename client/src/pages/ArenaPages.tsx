@@ -186,6 +186,7 @@ export function ArenaGamePage() {
       const key = outcome.key ?? arenaKey(game, option);
       const record = recordBest(player, key, outcome.score);
       for (const [extra, value] of Object.entries(outcome.records ?? {})) recordBest(player, extra, value);
+      useData.getState().logActivity(player, { arena: 1 });
       setResult({ ...outcome, record, key });
       setPhase('result');
       if (record || outcome.stars >= 3) {

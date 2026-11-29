@@ -5,6 +5,7 @@ import { haptic } from '../lib/device.ts';
 import { normalize } from '../lib/util.ts';
 import { useData } from '../store/data.ts';
 import { removePlayerWithUndo } from '../store/undo.ts';
+import { FamilyAdd } from './FamilyRoster.tsx';
 import { Icon } from './Icon.tsx';
 import { Avatar } from './ui.tsx';
 
@@ -71,6 +72,7 @@ export function PlayerEditor({ group, autoFocus }: { group: PlayerGroup; autoFoc
         </button>
       </form>
       {error && <p className="field__error">{error}</p>}
+      {!full && <FamilyAdd group={group} />}
 
       {group.players.length === 0 ? (
         <p className="player-editor__empty">Noch niemand dabei – füge die Mitspielenden hinzu.</p>

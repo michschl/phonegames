@@ -1,4 +1,5 @@
 import { api, ApiError, OfflineError } from './api.ts';
+import { useLock } from './lock.ts';
 import { useAuth } from '../store/auth.ts';
 import { useData } from '../store/data.ts';
 import { toast, useUi } from '../store/ui.ts';
@@ -38,6 +39,7 @@ export function syncNow(): Promise<boolean> {
         topics: Object.values(state.topics ?? {}),
         wallets: Object.values(state.wallets ?? {}),
         rewards: state.rewards ?? null,
+        family: Object.values(state.family ?? {}),
       });
       // The user might have logged out while the request was running.
       if (useAuth.getState().user?.id !== useData.getState().ownerId) return false;
@@ -73,6 +75,7 @@ export function syncNow(): Promise<boolean> {
 export function handleSessionExpired(): void {
   if (!useAuth.getState().user) return;
   useAuth.setState({ user: null });
+  useLock.getState().lock();
   toast('Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.', { tone: 'error' });
 }
 

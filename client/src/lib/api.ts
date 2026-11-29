@@ -79,7 +79,7 @@ export const api = {
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     request<void>('POST', '/api/account/password', body),
   deleteAccount: (body: { password: string }) => request<void>('DELETE', '/api/account', body),
-  /** Confirms the password (a forgotten code of «Belohnungen»). */
+  /** Confirms the password (opens the settings without passkey or PIN). */
   checkPassword: (password: string) => request<void>('POST', '/api/account/check-password', { password }),
   /** Agree to the terms of use and the privacy notice (shared/legal.ts). */
   acceptTerms: (version: string) => request<{ user: PublicUser }>('POST', '/api/account/terms', { version }),
@@ -94,6 +94,9 @@ export const api = {
   passkeyLoginOptions: () => request<PublicKeyCredentialRequestOptionsJSON>('POST', '/api/passkeys/login/options', {}),
   passkeyLoginVerify: (response: AuthenticationResponseJSON) =>
     request<{ user: PublicUser }>('POST', '/api/passkeys/login/verify', { response }),
+  /** Confirming with a passkey of the signed-in account (opens the settings). */
+  passkeyConfirmOptions: () => request<PublicKeyCredentialRequestOptionsJSON>('POST', '/api/passkeys/confirm/options', {}),
+  passkeyConfirmVerify: (response: AuthenticationResponseJSON) => request<void>('POST', '/api/passkeys/confirm/verify', { response }),
   learnUsage: () => request<LearnUsage>('GET', '/api/learn/usage'),
   /** Photos as data URLs (downscaled JPEG). Can take a while – the AI reads every photo. */
   learnExtract: (images: string[], options: { mode: LearnExtractMode; count: number }) =>

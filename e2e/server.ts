@@ -169,6 +169,8 @@ const app = await buildApp({
   clientDir: path.resolve('dist/client'),
   version: 'e2e',
   inviteCodes: ['PARTY-2026'],
+  // Passkeys are bound to a domain, not an IP address: the test of the settings lock opens the app on «localhost».
+  webauthn: { rpID: 'localhost', rpName: 'Phonegames', origins: [`http://localhost:${PORT}`] },
   learn: {
     url: `http://127.0.0.1:${AI_PORT}`,
     productId: '1',

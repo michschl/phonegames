@@ -4623,3 +4623,573 @@
   inset: 0;
   background: #120e22;
 }
+
+/* ================================================== Familie & Einstellungen */
+
+/* The lock of the settings (the lock screen shares .reward-lock). */
+.settings-lock__hint {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-lock__others {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.family-row .avatar {
+  flex: none;
+}
+
+.family-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.family-suggest__label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.family-suggest__chip {
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.family-suggest__chip.is-active {
+  background: var(--yellow);
+}
+
+.avatar-preview--small {
+  margin: 4px 0 2px;
+}
+
+.emoji-btn--text {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.color-row {
+  margin-top: 14px;
+}
+
+.family-sheet__note {
+  margin: 16px 0 0;
+  font-size: 14.5px;
+}
+
+/* --- the page of one person */
+
+.member-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: var(--border);
+  background: color-mix(in srgb, var(--c) 22%, var(--paper));
+  box-shadow: var(--shadow-sm);
+}
+
+.member-hero .avatar {
+  flex: none;
+  border-width: 3px;
+}
+
+.member-hero__line {
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* Four figures: the label says what, the number is the message. */
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+@media (min-width: 560px) {
+  .stat-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.stat-tile {
+  display: grid;
+  gap: 1px;
+  padding: 10px 12px 11px;
+  border-radius: var(--radius);
+  border: var(--border);
+  background: var(--paper);
+}
+
+.stat-tile dt {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.stat-tile dd {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+}
+
+.stat-tile__value {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.insight-card {
+  padding: 12px 12px 10px;
+  border-radius: var(--radius-lg);
+  border: var(--border);
+  background: var(--paper);
+}
+
+.insight-card + .fold {
+  margin-top: 10px;
+}
+
+.insight-card__title {
+  margin: 0 2px 8px;
+  font-weight: 800;
+}
+
+/*
+ * Cards per day: thin columns on one baseline, rounded at the top only, one colour (one series). Text
+ * wears the ink, never the colour of the columns.
+ */
+.act-chart {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.act-chart__col {
+  display: grid;
+  grid-template-rows: 96px auto auto;
+  justify-items: center;
+  gap: 3px;
+  padding: 0 0 4px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.act-chart__col.is-selected {
+  background: var(--surface-2);
+}
+
+.act-chart__plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  /* The baseline all columns stand on. */
+  border-bottom: 1px solid var(--line);
+}
+
+.act-chart__bar {
+  flex: none;
+  width: min(16px, 70%);
+  border-radius: 4px 4px 0 0;
+  background: var(--violet);
+  transform-origin: bottom;
+  animation: col-grow 0.6s var(--ease-out) both;
+}
+
+@keyframes col-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.act-chart__value {
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.act-chart__day {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.act-chart__col.is-today .act-chart__day {
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.act-chart__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.act-chart__dot.is-on {
+  background: var(--ink);
+}
+
+.act-chart__detail {
+  margin: 8px 2px 0;
+  line-height: 1.4;
+}
+
+.act-chart__key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 2px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.day-list,
+.insight-list,
+.award-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-list {
+  display: grid;
+  gap: 8px;
+}
+
+.day-list li {
+  display: grid;
+  gap: 1px;
+}
+
+.day-list span {
+  color: var(--ink-2);
+}
+
+.insight-list {
+  display: grid;
+  gap: 8px;
+}
+
+.insight-stack,
+.insight-result {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: var(--border);
+  background: var(--paper);
+}
+
+.insight-stack {
+  display: grid;
+  gap: 6px;
+}
+
+.insight-stack__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 800;
+}
+
+.insight-stack__head a,
+.insight-result__text a {
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.insight-stack__head span {
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-stack small,
+.insight-result small {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.insight-sub {
+  margin: 18px 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.insight-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.insight-result__share {
+  flex: none;
+  min-width: 3.2em;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-result__text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-weight: 800;
+}
+
+.award-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.award-grid + .fold,
+.fold + .fold {
+  margin-top: 10px;
+}
+
+.award {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 8px 10px;
+  border-radius: var(--radius);
+  border: 2.5px dashed rgba(27, 16, 51, 0.35);
+  background: var(--paper);
+  text-align: center;
+}
+
+.award__emoji {
+  font-size: 30px;
+  line-height: 1.1;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.award small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.award .award__state {
+  margin-top: 3px;
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+.award.is-earned {
+  border: var(--border);
+  background: var(--yellow-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.award.is-earned .award__emoji {
+  filter: none;
+  opacity: 1;
+}
+
+.family-page .coin-card {
+  margin: 0 0 10px;
+}
+
+.member-limit {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.member-limit + .fold {
+  margin-top: 10px;
+}
+
+/* «Münzen geben»: any amount. */
+.gift-custom {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.gift-custom__field {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gift-custom__field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* --- the family when a game starts */
+
+.family-roster {
+  display: grid;
+  gap: 10px;
+}
+
+.family-roster__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.family-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: var(--border);
+  background: color-mix(in srgb, var(--c) 24%, var(--paper));
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.family-chip:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.family-chip__mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--lime);
+}
+
+/* Sits this one out. */
+.family-chip.is-away {
+  background: var(--paper);
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.family-chip.is-away .avatar {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.family-chip.is-away .family-chip__mark {
+  background: var(--paper);
+  border-color: rgba(27, 16, 51, 0.4);
+}
+
+/* «Aus der Familie»: people to add to another group with one tap. */
+.family-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.family-add__label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.family-add__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
+  border: 2px dashed var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.family-add__chip--all {
+  padding-left: 12px;
+  border-style: solid;
+  background: var(--cyan-soft);
+}
+
+/* «Gruppen»: the family comes first – it is kept in the settings. */
+.family-card {
+  margin-bottom: 14px;
+  background: var(--lime-soft);
+}
+
+.family-card--empty {
+  border-style: dashed;
+  box-shadow: none;
+  background: var(--paper);
+}
+
+.family-card .group-card__count {
+  line-height: 1.3;
+}

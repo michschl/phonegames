@@ -312,6 +312,7 @@ export function SolvePage() {
       const attempt = { id: createId(), at: Date.now(), mode: 'app' as const, learner: session.learner, scores };
       try {
         const how = await saveAttempt(doc.id, attempt);
+        useData.getState().logActivity(session.learner, { docs: 1, points: attemptPoints(attempt), maxPoints: totalPoints(doc) });
         end(doc.id);
         sound.fanfare();
         haptic([20, 40, 20]);
@@ -540,6 +541,7 @@ export function PaperResultPage() {
     const attempt = { id: createId(), at: Date.now(), mode: 'paper' as const, learner: solver, scores };
     try {
       const how = await saveAttempt(doc.id, attempt);
+      useData.getState().logActivity(solver, { docs: 1, points, maxPoints: max });
       sound.fanfare();
       const earned = solver ? useData.getState().earnCoins(solver, Math.round(points) * (useData.getState().rewards?.perPoint ?? 0), `${KIND_INFO[doc.kind].label} «${topic.title}»`) : 0;
       toast(

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 import { Page, Section } from '../components/Layout.tsx';
 import { Avatar, Button, ConfirmSheet, Sheet, TextField, Toggle } from '../components/ui.tsx';
@@ -10,13 +10,15 @@ import { isIos, isStandalone, setHapticsEnabled } from '../lib/device.ts';
 import { speechAvailable, stopSpeaking } from '../lib/speech.ts';
 import { VoicePicker } from '../components/VoicePicker.tsx';
 import { PasskeySettings } from '../components/PasskeySettings.tsx';
+import { ProtectionSettings } from '../components/SettingsLock.tsx';
+import { FamilySection } from './FamilyPages.tsx';
 import { LegalLinks } from '../legal/LegalPages.tsx';
 import { applyUpdate, checkForUpdate, promptInstall, usePwa } from '../lib/pwa.ts';
 import { deleteAccount, logout, updateProfile } from '../lib/session.ts';
 import { syncNow } from '../lib/sync.ts';
 import { AVATAR_EMOJIS, formatRelative, PLAYER_COLORS } from '../lib/util.ts';
 import { useAuth } from '../store/auth.ts';
-import { useData, useHasPendingChanges, useRewards } from '../store/data.ts';
+import { useData, useHasPendingChanges } from '../store/data.ts';
 import { useSettings } from '../store/settings.ts';
 import { toast, useUi } from '../store/ui.ts';
 import { LIMITS } from '../../../shared/types.ts';
@@ -41,7 +43,6 @@ async function lookForUpdate() {
 
 export function AccountPage() {
   const user = useAuth((s) => s.user)!;
-  const rewards = useRewards();
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<null | 'avatar' | 'profile' | 'password' | 'delete' | 'logout' | 'ios' | 'voice'>(null);
   const close = () => setSheet(null);
@@ -85,7 +86,7 @@ export function AccountPage() {
   };
 
   return (
-    <Page title="Konto" subtitle="Profil, Sicherheit und App">
+    <Page title="Einstellungen" subtitle="Familie, Konto und App">
       <div className="profile-card" style={{ '--c': user.color } as CSSProperties}>
         <button type="button" className="profile-card__avatar" onClick={() => setSheet('avatar')} aria-label="Avatar ändern">
           <Avatar name={user.name} color={user.color} emoji={user.avatar} size={84} />
@@ -98,6 +99,8 @@ export function AccountPage() {
         <p className="profile-card__since">Dabei seit {new Date(user.createdAt).toLocaleDateString('de-CH')}</p>
       </div>
 
+      <FamilySection />
+
       <Section title="Profil">
         <div className="list">
           <ListButton icon="user" label="Name & E-Mail ändern" onClick={() => setSheet('profile')} />
@@ -107,24 +110,9 @@ export function AccountPage() {
 
       {user.plan === 'paid' && user.subscription && <SubscriptionSection />}
 
-      <PasskeySettings />
+      <ProtectionSettings />
 
-      <Section title="Familie">
-        <div className="list">
-          <Link to="/belohnungen" className="list__item" viewTransition>
-            <span className="list__coin" aria-hidden="true">
-              🪙
-            </span>
-            <span className="list__label">
-              Belohnungen
-              <small className="list__sub">
-                {rewards.enabled ? `Münzen fürs Lernen: an · ${rewards.pricePerRound} pro Runde` : 'Münzen fürs Lernen: aus'}
-              </small>
-            </span>
-            <Icon name="next" size={18} />
-          </Link>
-        </div>
-      </Section>
+      <PasskeySettings />
 
       <Section title="App">
         <div className="list">

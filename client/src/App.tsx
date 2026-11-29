@@ -6,7 +6,10 @@ import { EmptyState } from './components/ui.tsx';
 import { setHapticsEnabled } from './lib/device.ts';
 import { hasAccess, needsTerms, refreshSession } from './lib/session.ts';
 import { startSyncEngine, syncNow } from './lib/sync.ts';
+import { Protected } from './components/SettingsLock.tsx';
+import { watchLock } from './lib/lock.ts';
 import { AccountPage } from './pages/AccountPage.tsx';
+import { FamilyMemberPage } from './pages/FamilyPages.tsx';
 import { LoginPage, RegisterPage, SubscribePage, TermsPage, WelcomePage } from './pages/AuthPages.tsx';
 import { DiscoverPage } from './pages/DiscoverPage.tsx';
 import { GamePlayPage, GameSetupPage } from './pages/GamePages.tsx';
@@ -27,6 +30,7 @@ function Root() {
 
   useEffect(() => {
     startSyncEngine();
+    watchLock();
     void refreshSession().then(() => syncNow());
   }, []);
 
@@ -169,11 +173,35 @@ const router = createBrowserRouter([
               { path: '/lernen/aufgaben', lazy: taskPage('TasksHubPage') },
               { path: '/entdecken', element: <DiscoverPage /> },
               { path: '/gruppen', element: <GroupsPage /> },
-              { path: '/konto', element: <AccountPage /> },
+              // The settings are protected: passkey, PIN or the password of the account.
+              {
+                path: '/konto',
+                element: (
+                  <Protected title="Einstellungen">
+                    <AccountPage />
+                  </Protected>
+                ),
+              },
             ],
           },
           { path: '/gruppen/:groupId', element: <GroupEditPage /> },
-          { path: '/belohnungen', element: <RewardsPage /> },
+          {
+            path: '/belohnungen',
+            element: (
+              <Protected title="Belohnungen" back="/konto">
+                <RewardsPage />
+              </Protected>
+            ),
+          },
+          {
+            path: '/familie/:memberId',
+            element: (
+              <Protected title="Familie" back="/konto">
+                <FamilyMemberPage />
+              </Protected>
+            ),
+          },
+          { path: '/familie', element: <Navigate to="/konto" replace /> },
           { path: '/allein/:gameId', element: <SoloGamePage /> },
           { path: '/arena/:gameId', element: <ArenaGamePage /> },
           // The stack list moved into the «Lernen» tab.

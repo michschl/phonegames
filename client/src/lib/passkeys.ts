@@ -16,7 +16,7 @@ import {
 import type { PasskeyInfo, PublicUser } from '../../../shared/types.ts';
 import { useAuth } from '../store/auth.ts';
 import { api, ApiError, OfflineError } from './api.ts';
-import { loadAuthOptions } from './authOptions.ts';
+import { knownRpId, loadAuthOptions } from './authOptions.ts';
 import { signIn } from './session.ts';
 
 /*
@@ -27,6 +27,7 @@ import { signIn } from './session.ts';
 const FRESH_MS = 4 * 60_000;
 let preparedRegistration: { userId: string; at: number; options: Promise<PublicKeyCredentialCreationOptionsJSON> } | null = null;
 let preparedSignIn: { at: number; options: Promise<PublicKeyCredentialRequestOptionsJSON> } | null = null;
+let preparedConfirm: { userId: string; at: number; options: Promise<PublicKeyCredentialRequestOptionsJSON> } | null = null;
 
 /** Loads the options for creating a passkey ahead of the tap. */
 export function preparePasskey(): void {
@@ -61,6 +62,13 @@ function signInOptions(): Promise<PublicKeyCredentialRequestOptionsJSON> {
 
 /** The user closed the system dialog – not an error worth showing. */
 export class PasskeyCancelled extends Error {}
+
+/** The passkey chosen belongs to another account. */
+export class ForeignPasskey extends Error {
+  constructor() {
+    super('Dieser Passkey gehört zu einem anderen Konto.');
+  }
+}
 
 export function passkeysSupported(): boolean {
   return typeof window !== 'undefined' && browserSupportsWebAuthn();
@@ -128,6 +136,62 @@ export async function signInWithPasskey(): Promise<PublicUser> {
       const credentialID = response.id;
       void signal((rpID) => sendSignal({ signalName: 'unknownCredential', rpID, credentialID }));
     }
+    throw friendly(error);
+  }
+}
+
+/* ------------------------------------------------- confirm (open the settings) */
+
+/** Loads the options for confirming with a passkey ahead of the tap (see the note on Safari above). */
+export function prepareConfirm(): void {
+  const user = useAuth.getState().user;
+  if (!user || user.passkeys === 0 || !navigator.onLine || !passkeysSupported()) return;
+  if (preparedConfirm?.userId === user.id && Date.now() - preparedConfirm.at < FRESH_MS) return;
+  const options = api.passkeyConfirmOptions();
+  options.catch(() => (preparedConfirm = null));
+  preparedConfirm = { userId: user.id, at: Date.now(), options };
+}
+
+function confirmOptions(userId: string): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const prepared = preparedConfirm;
+  preparedConfirm = null;
+  return prepared && prepared.userId === userId && Date.now() - prepared.at < FRESH_MS ? prepared.options : api.passkeyConfirmOptions();
+}
+
+const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** The user handle the server gives a passkey: the id of the account. */
+export const userHandleOf = (userId: string) => base64url(new TextEncoder().encode(userId));
+
+/**
+ * Without internet the server cannot check the passkey. The device still does: it only answers after Face
+ * ID, fingerprint or its code, and names the account the passkey belongs to. For a lock that keeps
+ * children out of the settings that is enough – signing in always goes through the server.
+ */
+async function confirmOnDevice(userId: string): Promise<void> {
+  const challenge = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const response = await startAuthentication({ optionsJSON: { challenge, rpId: knownRpId(), userVerification: 'required', timeout: 120_000 } });
+  if (response.response.userHandle !== userHandleOf(userId)) throw new ForeignPasskey();
+}
+
+/** The person at the device confirms with a passkey of the signed-in account (Face ID, fingerprint, device code). */
+export async function confirmWithPasskey(): Promise<void> {
+  const userId = useAuth.getState().user?.id;
+  if (!userId) throw new Error('Nicht angemeldet.');
+  try {
+    if (!navigator.onLine) return await confirmOnDevice(userId);
+    let optionsJSON: PublicKeyCredentialRequestOptionsJSON;
+    try {
+      optionsJSON = await confirmOptions(userId);
+    } catch (error) {
+      // The server cannot be reached although the device thinks it is online.
+      if (error instanceof OfflineError) return await confirmOnDevice(userId);
+      throw error;
+    }
+    const response = await startAuthentication({ optionsJSON });
+    await api.passkeyConfirmVerify(response);
+  } catch (error) {
+    if (error instanceof ForeignPasskey) throw error;
     throw friendly(error);
   }
 }
