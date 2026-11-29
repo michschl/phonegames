@@ -17,6 +17,7 @@ import { FAMILY_GROUP_ID, familyGroup } from '../lib/family.ts';
 import { useData, useGroup, useLibraryIds, usePlayGroups } from '../store/data.ts';
 import { useGameSettings, useSettings } from '../store/settings.ts';
 import { toast } from '../store/ui.ts';
+import { deleteGroupWithUndo } from '../store/undo.ts';
 import { GroupPicker } from './GroupsPage.tsx';
 import { FamilyTotals } from '../components/FamilyRanking.tsx';
 import { endSession, startSession } from '../games/shared/results.ts';
@@ -59,7 +60,10 @@ function GameElsewhere({ game }: { game: GameDefinition }) {
   return <Navigate to={game.pathFor!(settings)} replace />;
 }
 
-/** «Wer spielt mit?»: choose a group and edit its people – or create the first group. */
+/**
+ * «Wer spielt mit?»: choose a group and edit its people – or create the first group. A group of one's own can
+ * be deleted right here (with «Rückgängig»); «Familie» not – it is kept in the settings.
+ */
 export function GroupSection({
   title = 'Spielgruppe',
   selectedId,
@@ -71,8 +75,18 @@ export function GroupSection({
 }) {
   const group = useGroup(selectedId);
   const createGroup = useData((s) => s.createGroup);
+  const deletable = group && selectedId !== FAMILY_GROUP_ID ? group : null;
   return (
-    <Section title={title}>
+    <Section
+      title={title}
+      action={
+        deletable && (
+          <Button variant="secondary" size="sm" icon="trash" aria-label={`«${deletable.name}» löschen`} onClick={() => deleteGroupWithUndo(deletable)}>
+            Löschen
+          </Button>
+        )
+      }
+    >
       {selectedId ? (
         <>
           <GroupPicker selectedId={selectedId} onSelect={onSelect} />

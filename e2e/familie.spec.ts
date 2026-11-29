@@ -64,6 +64,38 @@ test('Familie: in den Einstellungen erfassen, bei einem Spiel als Gruppe oder ei
   await expectNoSidewaysScroll(page);
 });
 
+test('Gruppen lassen sich beim Spielstart löschen – die Familie nicht', async ({ page }) => {
+  await register(page, 'Mama');
+  await page.goto('/konto');
+  await addMember(page, 'Lena');
+
+  // «Familie» is kept in the settings: nothing to delete here.
+  await page.goto('/spiel/bombe');
+  const pick = page.getByRole('radiogroup', { name: 'Spielgruppe wählen' });
+  await expect(pick.getByRole('radio', { name: /Familie/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: /löschen$/ })).toHaveCount(0);
+
+  // A group made by mistake goes again – with a way back.
+  await page.getByRole('button', { name: 'Neue Gruppe' }).click();
+  await expect(pick.getByRole('radio', { name: /Spielgruppe 1/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByLabel('Name des Spielers').fill('Oma');
+  await page.getByLabel('Name des Spielers').press('Enter');
+  await page.getByRole('button', { name: '«Spielgruppe 1» löschen' }).click();
+  await expect(page.getByText('«Spielgruppe 1» gelöscht.')).toBeVisible();
+  await expect(pick.getByRole('radio', { name: /Spielgruppe 1/ })).toHaveCount(0);
+  await expect(pick.getByRole('radio', { name: /Familie/ })).toHaveAttribute('aria-checked', 'true');
+  await undo(page);
+  await expect(pick.getByRole('radio', { name: /Spielgruppe 1/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.player-chip', { hasText: 'Oma' })).toBeVisible();
+  await expectAccessible(page);
+
+  // Deleted for good: gone in «Gruppen», too.
+  await page.getByRole('button', { name: '«Spielgruppe 1» löschen' }).click();
+  await expect(pick.getByRole('radio', { name: /Spielgruppe 1/ })).toHaveCount(0);
+  await page.goto('/gruppen');
+  await expect(page.getByText('Noch keine Gruppe')).toBeVisible();
+});
+
 test('Familie: die Seite einer Person zeigt Aktivität, Lernfortschritt, Erfolge und Münzen', async ({ page }) => {
   await register(page, 'Mama');
   await page.goto('/konto');
