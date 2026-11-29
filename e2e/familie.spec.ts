@@ -21,6 +21,7 @@ test('Familie: in den Einstellungen erfassen, bei einem Spiel als Gruppe oder ei
   await page.locator('.sheet').getByLabel('Name', { exact: true }).fill('lena');
   await page.locator('.sheet').getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   await expect(page.getByText('«lena» ist schon in der Familie.')).toBeVisible();
+  await expectAccessible(page);
   await page.keyboard.press('Escape');
   await expectAccessible(page);
 
