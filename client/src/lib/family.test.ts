@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FamilyMember, LearnProgress } from '../../../shared/types.ts';
 import { LIMITS } from '../../../shared/types.ts';
-import { FAMILY_GROUP_ID, familyGroup, familyList, findMember, memberNameError, suggestMembers } from './family.ts';
+import { FAMILY_GROUP_ID, familyAvatar, familyGroup, familyList, findMember, memberNameError, suggestMembers } from './family.ts';
 import { collectLearners } from './learners.ts';
 
 const member = (name: string, patch: Partial<FamilyMember> = {}): FamilyMember => ({
@@ -24,6 +24,16 @@ describe('family', () => {
     expect(findMember(family, ' lena ')?.id).toBe('m-lena');
     expect(findMember(family, 'Opa')).toBeUndefined();
     expect(findMember(family, '')).toBeUndefined();
+  });
+
+  it('gives a person their picture wherever the name appears', () => {
+    const byId = { a: member('Lena', { avatar: '🦊' }), b: member('Tim'), c: member('Opa', { avatar: '🦉', deleted: true }) };
+    expect(familyAvatar(byId, 'lena ')).toBe('🦊');
+    // No picture chosen, not in the family (any more), no family at all: the initials stay.
+    expect(familyAvatar(byId, 'Tim')).toBeUndefined();
+    expect(familyAvatar(byId, 'Opa')).toBeUndefined();
+    expect(familyAvatar(byId, 'Gast')).toBeUndefined();
+    expect(familyAvatar(undefined, 'Lena')).toBeUndefined();
   });
 
   it('is a group to play with: everybody, without who sits this one out', () => {

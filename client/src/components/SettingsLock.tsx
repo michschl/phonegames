@@ -127,8 +127,9 @@ function LockScreen() {
     started.current = true;
     if (method === 'passkey' && !useLock.getState().quiet) void withPasskey();
     else prepareConfirm();
-    return () => useLock.setState({ quiet: false });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving the lock screen: the next visit may ask for the passkey by itself again.
+  useEffect(() => () => useLock.setState({ quiet: false }), []);
 
   // Counts down the wait after too many wrong PINs.
   useEffect(() => {

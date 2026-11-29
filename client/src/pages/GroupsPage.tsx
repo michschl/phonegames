@@ -56,7 +56,7 @@ export function GroupsPage() {
           mascot="happy"
           emoji="👯"
           title="Noch keine Gruppe"
-          text="Erstelle eine Gruppe mit allen, die mitspielen – zum Beispiel «WG», «Familie» oder «Skiweekend»."
+          text="Erstelle eine Gruppe mit allen, die mitspielen – zum Beispiel «WG», «Freunde» oder «Skiweekend»."
           action={
             <Button size="lg" icon="plus" onClick={create}>
               Gruppe erstellen

@@ -4716,6 +4716,7 @@
   margin: 0;
   font-weight: 800;
   line-height: 1.35;
+  hyphens: manual;
 }
 
 /* Four figures: the label says what, the number is the message. */

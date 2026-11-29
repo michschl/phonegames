@@ -41,6 +41,8 @@ test('Familie: in den Einstellungen erfassen, bei einem Spiel als Gruppe oder ei
   await page.getByRole('button', { name: 'Noch 1 Person hinzufügen' }).click();
   await expect(page.getByRole('radio', { name: /Familie & Gäste/ })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.player-chip__name')).toHaveText(['Lena']);
+  // Lena's picture goes with her name – in every group and game.
+  await expect(page.locator('.player-chip .avatar')).toHaveText('🦊');
   await expect(page.getByLabel('Name des Spielers')).toBeFocused();
 
   // One by one: the people of the family are offered in any other group.
@@ -112,7 +114,7 @@ test('Familie: die Seite einer Person zeigt Aktivität, Lernfortschritt, Erfolge
   await page.getByRole('button', { name: 'Höchstens pro Tag: weniger' }).click();
   await expect(limit).toContainText('50 Münzen');
 
-  // The limit holds: with coins on, three more cards earn Lena coins up to it only.
+  // «Belohnungen» shows the same balance.
   await page.goto('/belohnungen');
   await page.getByLabel('Münzen fürs Lernen').check();
   await expect(page.locator('.wallet-row', { hasText: 'Lena' }).locator('.coin-pill')).toHaveText('🪙 10');

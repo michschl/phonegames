@@ -13,7 +13,9 @@ import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './Icon.tsx';
 import { Mascot, type Mood } from './Brand.tsx';
 import { haptic } from '../lib/device.ts';
+import { familyAvatar } from '../lib/family.ts';
 import { initials } from '../lib/util.ts';
+import { useData } from '../store/data.ts';
 
 /* ---------------------------------------------------------------- Button */
 
@@ -293,13 +295,16 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
+  // A person of the family shows their picture wherever their name appears – in every game and list.
+  const own = useData((s) => (emoji === undefined ? familyAvatar(s.family, name) : undefined));
+  const shown = emoji ?? own;
   return (
     <span
       className={`avatar ${className}`}
-      style={{ width: size, height: size, fontSize: emoji ? size * 0.52 : size * 0.38, '--c': color } as CSSProperties}
+      style={{ width: size, height: size, fontSize: shown ? size * 0.52 : size * 0.38, '--c': color } as CSSProperties}
       aria-hidden="true"
     >
-      {emoji ?? initials(name)}
+      {shown ?? initials(name)}
     </span>
   );
 }

@@ -21,6 +21,17 @@ export function findMember(members: Iterable<FamilyMember>, name: string | null 
   return undefined;
 }
 
+/** The picture a person of the family chose, or undefined (not in the family, or no picture). */
+export function familyAvatar(family: Record<string, FamilyMember> | undefined, name: string): string | undefined {
+  if (!family) return undefined;
+  const key = normalize(name);
+  for (const id in family) {
+    const member = family[id]!;
+    if (!member.deleted && member.avatar && normalize(member.name) === key) return member.avatar;
+  }
+  return undefined;
+}
+
 export const memberPlayer = (member: FamilyMember): Player => ({ id: member.id, name: member.name, color: member.color });
 
 /**
